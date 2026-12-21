@@ -35,6 +35,14 @@
   function storage() {
     try { return typeof localStorage !== "undefined" ? localStorage : null; } catch (e) { return null; }
   }
+  /* The iPhone app adds a native share handler; use it when it exists. */
+  function nativeSaver() {
+    try {
+      const w = window;
+      if (w && w.webkit && w.webkit.messageHandlers && w.webkit.messageHandlers.revoraSave && typeof w.webkit.messageHandlers.revoraSave.postMessage === "function") return w.webkit.messageHandlers.revoraSave;
+    } catch (e) { /* not in the iPhone app */ }
+    return null;
+  }
 
   /* =====================================================================
      DATA KEYS, META AND BACKUP FORMAT
@@ -134,6 +142,16 @@
     if (!parsed || !parsed.ok) return { ok: false, error: (parsed && parsed.error) || "That is not a valid Revora backup." };
     const s = store || storage();
     if (!s) return { ok: false, error: "Storage is not available in this browser." };
+    /* Snapshot first so a failed restore never leaves the device empty. */
+    const snapshot = {};
+    try {
+      dataKeys(s).forEach(function (k) {
+        const raw = s.getItem(k);
+        if (raw != null) snapshot[k] = raw;
+      });
+    } catch (e) {
+      return { ok: false, error: "Could not read the data on this device, so nothing was changed." };
+    }
     try {
       dataKeys(s).forEach(function (k) { try { s.removeItem(k); } catch (e) { /* skip */ } });
       Object.keys(parsed.data).forEach(function (k) {
@@ -152,7 +170,12 @@
       memory = meta;
       return { ok: true, written: Object.keys(parsed.data).length };
     } catch (e) {
-      return { ok: false, error: "Could not save the backup in this browser. Storage may be full." };
+      /* Roll back to the snapshot so old data is kept. */
+      try {
+        dataKeys(s).forEach(function (k) { try { s.removeItem(k); } catch (err) { /* skip */ } });
+        Object.keys(snapshot).forEach(function (k) { try { s.setItem(k, snapshot[k]); } catch (err) { /* skip */ } });
+      } catch (err) { /* best effort */ }
+      return { ok: false, error: "Could not save the backup in this browser. Storage may be full. Your old data was kept." };
     }
   }
 
@@ -376,13 +399,30 @@
     "bk-download": function () {
       const payload = buildBackup(collectData(), Date.now());
       const text = JSON.stringify(payload, null, 2);
+      const filename = "revora-backup-" + dateStamp(new Date()) + ".json";
+      function markBackup() {
+        const meta = loadMeta();
+        meta.lastBackupAt = Date.now();
+        saveMeta(meta);
+      }
+      const native = nativeSaver();
+      if (native) {
+        /* iPhone app: hand the file to the iOS share sheet (Save to Files, AirDrop, and so on). */
+        try {
+          native.postMessage({ filename: filename, text: text });
+          markBackup();
+          toast("Backup opened in the share sheet. Choose Save to Files to keep it.", { icon: "download" });
+          App().refresh();
+          return;
+        } catch (e) { /* fall back to the browser download below */ }
+      }
       let ok = false;
       try {
         const blob = new Blob([text], { type: "application/json" });
         const url = URL.createObjectURL(blob);
         const a = document.createElement("a");
         a.href = url;
-        a.download = "revora-backup-" + dateStamp(new Date()) + ".json";
+        a.download = filename;
         document.body.appendChild(a);
         a.click();
         document.body.removeChild(a);
@@ -390,9 +430,7 @@
         ok = true;
       } catch (e) { ok = false; }
       if (ok) {
-        const meta = loadMeta();
-        meta.lastBackupAt = Date.now();
-        saveMeta(meta);
+        markBackup();
         toast("Backup file downloaded. Keep it private.", { icon: "download" });
       } else {
         toast("Could not download here. Use Copy backup text instead.", { icon: "info" });
@@ -409,16 +447,30 @@
           toast("Backup text copied. Keep it private.", { icon: "copy" });
           App().refresh();
         } else {
-          toast("Could not copy automatically. Use Download backup file instead.", { icon: "info" });
+          toast("Could not copy automatically. Download the backup file or select the text by hand.", { icon: "info" });
         }
+      }
+      function fallbackCopy() {
+        try {
+          const ta = document.createElement("textarea");
+          ta.value = text;
+          ta.setAttribute("readonly", "");
+          ta.style.position = "fixed";
+          ta.style.opacity = "0";
+          document.body.appendChild(ta);
+          ta.select();
+          const ok = !!(document.execCommand && document.execCommand("copy"));
+          document.body.removeChild(ta);
+          return ok;
+        } catch (e) { return false; }
       }
       try {
         if (typeof navigator !== "undefined" && navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
-          navigator.clipboard.writeText(text).then(function () { done(true); }, function () { done(false); });
+          navigator.clipboard.writeText(text).then(function () { done(true); }, function () { done(fallbackCopy()); });
           return;
         }
       } catch (e) { /* fall through */ }
-      done(false);
+      done(fallbackCopy());
     },
     "bk-choose": function () {
       const input = typeof document !== "undefined" ? document.getElementById("bk-file") : null;
@@ -452,7 +504,7 @@
       defaultMeta: defaultMeta, sanitizeMeta: sanitizeMeta, loadMeta: loadMeta, saveMeta: saveMeta, clearMeta: clearMeta,
       buildBackup: buildBackup, parseBackup: parseBackup, applyBackup: applyBackup,
       summariseData: summariseData, deviceSummary: deviceSummary, formatBytes: formatBytes,
-      whenText: whenText, dateStamp: dateStamp, backupText: backupText,
+      whenText: whenText, dateStamp: dateStamp, backupText: backupText, nativeSaver: nativeSaver,
       renderBackup: renderBackup, ACTIONS: ACTIONS, handleFile: handleFile
     }
   };

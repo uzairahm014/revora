@@ -62,10 +62,12 @@ globalThis.RevoraApp = {
   refresh: () => { refreshCount += 1; },
   go: () => {}
 };
+const statusEl = { textContent: "", isError: false, classList: { toggle(cls, on) { statusEl.isError = !!on; } } };
+function fakeEl(tag) { return { tagName: tag, style: {}, value: "", setAttribute() {}, select() {}, click() {}, href: "", download: "" }; }
 globalThis.document = {
   addEventListener() {}, removeEventListener() {}, hidden: false,
-  getElementById: () => null, querySelector: () => null, querySelectorAll: () => [],
-  createElement: () => ({ style: {}, setAttribute() {}, click() {} }), body: { appendChild() {}, removeChild() {} }
+  getElementById: (id) => (id === "bk-status" ? statusEl : null), querySelector: () => null, querySelectorAll: () => [],
+  createElement: fakeEl, body: { appendChild() {}, removeChild() {} }, execCommand: () => false
 };
 
 load("backup.js");
@@ -257,6 +259,82 @@ ok("prepared restore payload parses", gp.ok);
 const result = B.applyBackup(gp, null, NOW + 5);
 ok("prepared restore applies", result.ok && JSON.parse(backing.getItem("revora_state_v1")).xp === 77);
 eq("prepared restore updates meta", B.loadMeta().lastRestoreAt, NOW + 5);
+
+/* ---------- 9b. file restore and confirm flow ---------- */
+globalThis.FileReader = function () {
+  this.readAsText = (file) => { this.result = file._text; if (typeof this.onload === "function") this.onload(); };
+};
+resetStorage();
+seedData();
+B.clearMeta();
+modal = null;
+let input = { id: "bk-file", value: "old", files: [{ size: 20, _text: "not a backup" }] };
+B.handleFile(input);
+ok("invalid file shows an error and resets the picker", input.value === "" && statusEl.isError === true && /not valid JSON/.test(statusEl.textContent) && modal === null, statusEl.textContent);
+input = { id: "bk-file", value: "old", files: [{ size: 99 * 1024 * 1024, _text: good }] };
+B.handleFile(input);
+ok("oversize file is rejected before reading", /too big/.test(statusEl.textContent) && input.value === "" && modal === null, statusEl.textContent);
+resetStorage();
+backing.setItem("revora_state_v1", JSON.stringify({ xp: 1 }));
+backing.setItem("revora_stale_v1", JSON.stringify({ old: true }));
+statusEl.textContent = ""; statusEl.isError = false;
+modal = null;
+input = { id: "bk-file", value: "old", files: [{ size: good.length, _text: good }] };
+B.handleFile(input);
+ok("valid file opens the restore confirm with a summary", !!(modal && modal.confirm) && modal.confirm.title === "Restore this backup?" && /Progress and XP/.test(modal.confirm.text) && /77 XP/.test(modal.confirm.text), modal && modal.confirm ? modal.confirm.text : null);
+const beforeRefresh = refreshCount;
+if (modal && modal.confirm) modal.confirm.onConfirm();
+ok("confirming restores the backup and clears the stale key", JSON.parse(backing.getItem("revora_state_v1")).xp === 77 && backing.getItem("revora_stale_v1") === null);
+ok("confirming sets status and refreshes when reload is unavailable", /Backup restored/.test(statusEl.textContent) && refreshCount > beforeRefresh, statusEl.textContent);
+
+/* ---------- 9c. rollback when a restore fails part-way ---------- */
+(function () {
+  const target = new Map();
+  target.set("revora_state_v1", JSON.stringify({ xp: 1 }));
+  target.set("revora_guides_v1", JSON.stringify({ old: true }));
+  let calls = 0;
+  const flaky = {
+    get length() { return target.size; },
+    key: (i) => Array.from(target.keys())[i] ?? null,
+    getItem: (k) => (target.has(k) ? target.get(k) : null),
+    removeItem: (k) => { target.delete(k); },
+    setItem: (k, v) => { calls += 1; if (calls === 3) throw new Error("quota"); target.set(k, String(v)); }
+  };
+  const payload = {
+    ok: true,
+    keys: ["revora_state_v1", "revora_plan_v1", "revora_tools_v1", "revora_flashcards_v1"],
+    data: { revora_state_v1: { xp: 9 }, revora_plan_v1: { exams: [] }, revora_tools_v1: { notes: [] }, revora_flashcards_v1: { decks: [] } }
+  };
+  const res = B.applyBackup(payload, flaky, NOW);
+  ok("failed restore reports an error and keeps old data", res.ok === false && /old data was kept/.test(res.error), res.error);
+  ok("failed restore rolls back the snapshot", JSON.parse(target.get("revora_state_v1")).xp === 1 && JSON.parse(target.get("revora_guides_v1")).old === true, Array.from(target.keys()));
+  ok("failed restore removes half-written keys", !target.has("revora_plan_v1") && !target.has("revora_tools_v1") && !target.has("revora_flashcards_v1"), Array.from(target.keys()));
+})();
+
+/* ---------- 9d. iPhone share bridge and copy fallback ---------- */
+resetStorage();
+seedData();
+B.clearMeta();
+let sent = null;
+window.webkit = { messageHandlers: { revoraSave: { postMessage: (m) => { sent = m; } } } };
+B.ACTIONS["bk-download"]();
+ok("iPhone bridge receives the backup file", !!(sent && sent.filename === "revora-backup-" + B.dateStamp(new Date()) + ".json" && B.parseBackup(sent.text).ok), sent ? sent.filename : null);
+ok("iPhone backup records the time with share wording", B.loadMeta().lastBackupAt > 0 && toasts.some((t) => /share sheet/.test(t)));
+delete window.webkit;
+ok("nativeSaver is null without the bridge", B.nativeSaver() === null);
+resetStorage();
+seedData();
+B.clearMeta();
+let execUsed = 0;
+document.execCommand = () => { execUsed += 1; return true; };
+Object.defineProperty(globalThis, "navigator", { value: { clipboard: { writeText: () => Promise.reject(new Error("denied")) } }, configurable: true });
+B.ACTIONS["bk-copy"]();
+await new Promise((r) => setTimeout(r, 20));
+ok("copy falls back to execCommand when the clipboard API is denied", execUsed === 1 && B.loadMeta().lastBackupAt > 0 && toasts.some((t) => /Backup text copied/.test(t)), { execUsed });
+document.execCommand = () => false;
+B.ACTIONS["bk-copy"]();
+await new Promise((r) => setTimeout(r, 20));
+ok("copy failure is reported honestly", toasts.some((t) => /Could not copy automatically/.test(t)));
 
 /* ---------- 10. reset + registration ---------- */
 reg.reset.forEach((fn) => fn({}));

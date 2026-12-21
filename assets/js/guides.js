@@ -309,7 +309,7 @@
       html:
         '<div class="gd-print-head"><div><span class="kicker">Print preview</span><h3>' + esc(title) + '</h3><p>Use your browser print dialog. Choose “Save as PDF” to keep a copy.</p></div>' +
           '<div class="gd-print-actions"><button type="button" class="btn btn-primary" data-action="gd-print-run">' + icon("download", 16) + " Print / Save as PDF</button></div></div>" +
-        '<div class="gd-print-preview" id="gd-print-preview">' + html + "</div>"
+        '<div class="gd-print-preview">' + html + "</div>"
     });
   }
 
@@ -376,7 +376,7 @@
     );
   }
 
-  function masteryHTML(store, topic) {
+  function masteryHTML(store) {
     const bank = Bank();
     const meta = bank && typeof bank.getTopic === "function" ? bank.getTopic(Number(store.year), store.subject, store.topicId) : null;
     const st = S();
@@ -451,7 +451,7 @@
         "</div>" +
         '<aside class="gd-side">' +
           '<div class="gd-card gd-side-card">' +
-            masteryHTML(store, meta) +
+            masteryHTML(store) +
           "</div>" +
           '<div class="gd-card gd-side-card">' +
             '<div class="gd-sec-head"><h3>Practise this topic</h3></div>' +
@@ -460,7 +460,7 @@
           "</div>" +
           '<div class="gd-card gd-side-card gd-keep-card">' +
             '<div class="gd-sec-head"><h3>Print and keep</h3></div>' +
-            "<p>Print this guide as a one-page revision sheet with key facts, a quick check and an answer key.</p>" +
+            "<p>Print this guide as a revision sheet with key facts, a quick check and an answer key.</p>" +
             '<button type="button" class="btn btn-primary btn-block" data-action="gd-print">' + icon("download", 16) + " Print revision sheet</button>" +
           "</div>" +
         "</aside>" +
@@ -492,7 +492,7 @@
     );
   }
 
-  function glossaryPanelHTML(store) {
+  function glossaryPanelHTML() {
     const subs = rawSubjects();
     return (
       '<div class="gd-card gd-gloss-card">' +
@@ -513,7 +513,7 @@
     return (
       '<div class="page page-guides" id="gd-root">' +
         headHTML(store) +
-        '<div class="gd-body" id="gd-body">' + (store.tab === "glossary" ? glossaryPanelHTML(store) : guidePanelHTML(store)) + "</div>" +
+        '<div class="gd-body" id="gd-body">' + (store.tab === "glossary" ? glossaryPanelHTML() : guidePanelHTML(store)) + "</div>" +
       "</div>"
     );
   }
@@ -634,6 +634,10 @@
     Plus.registerView("guides", "Revision guides", renderGuides);
     Plus.registerNav([{ route: "guides", label: "Revision guides", icon: "bookOpen", desc: "Key facts, quick checks and a glossary for every topic." }]);
     Plus.registerActions(ACTIONS);
+    Plus.onAfterRender(function (route) {
+      /* Leaving the page resets the temporary view state (answers hidden, empty glossary search). */
+      if (route !== "guides") { showAnswers = false; glossQuery = ""; glossSubject = ""; }
+    });
     Plus.onReset(function () { clearStore(); showAnswers = false; glossQuery = ""; glossSubject = ""; });
   }
 

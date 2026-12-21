@@ -224,7 +224,7 @@ ok("picker renders", html.includes('data-gd-pick="year"') && html.includes('data
 ok("guide heading and key facts render", html.includes("<h2>" + esc(meta7.name) + "</h2>") && html.includes("Key facts"));
 ok("quick check renders with hidden answers", html.includes("gd-qs") && html.includes("gd-ans\" hidden") && html.includes("Show answers"));
 ok("practice buttons render all modes", G.PLAY_MODES.every((m) => html.includes('data-action="gd-play" data-mode="' + m.id + '"')));
-ok("print button renders", html.includes('data-action="gd-print"'));
+ok("print button renders", html.includes('data-action="gd-print"') && html.includes("Print this guide as a revision sheet") && !html.includes("one-page"));
 ok("mastery card renders", html.includes("Your progress") && html.includes("mastery"));
 ok("topic count stat renders", html.includes("176 topic guides"));
 ok("glossary stat renders with unique terms", html.includes(G.uniqueTermCount() + " key terms in the glossary") && G.uniqueTermCount() === G.filterGlossary("", "", 1).total, G.uniqueTermCount());
@@ -284,6 +284,16 @@ eq("gd-print-run calls window.print", printCalls, beforePrint + 1);
 reg.actions["gd-toggle-ans"]();
 reg.actions["gd-toggle-ans"]();
 ok("gd-toggle-ans toggles without a DOM", true);
+
+G.saveStore({ year: 7, subject: "maths", topicId: t7.id, tab: "guide", seed: 0 });
+reg.actions["gd-toggle-ans"]();
+const shownHTML = G.renderGuides();
+ok("answers can be shown", !shownHTML.includes('gd-ans" hidden') && shownHTML.includes("Hide answers"));
+reg.afterRender.forEach((fn) => fn("guides"));
+ok("staying on the page keeps answers shown", !G.renderGuides().includes('gd-ans" hidden'));
+reg.afterRender.forEach((fn) => fn("home"));
+const hiddenHTML = G.renderGuides();
+ok("leaving the page hides answers again", hiddenHTML.includes('gd-ans" hidden') && hiddenHTML.includes("Show answers"));
 reg.actions["gd-gloss-clear"]();
 ok("gd-gloss-clear runs safely without a DOM", true);
 

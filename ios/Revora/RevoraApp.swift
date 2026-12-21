@@ -27,6 +27,8 @@ struct RevoraWebView: UIViewRepresentable {
         config.allowsInlineMediaPlayback = true
         config.mediaTypesRequiringUserActionForPlayback = []
         config.defaultWebpagePreferences.allowsContentJavaScript = true
+        /* Backup & sync: the web app hands a backup JSON file to the native share sheet. */
+        config.userContentController.add(context.coordinator, name: "revoraSave")
 
         let webView = WKWebView(frame: .zero, configuration: config)
         webView.navigationDelegate = context.coordinator
@@ -50,7 +52,7 @@ struct RevoraWebView: UIViewRepresentable {
 
     func updateUIView(_ uiView: WKWebView, context: Context) {}
 
-    final class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate {
+    final class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler {
         func webView(_ webView: WKWebView,
                      decidePolicyFor navigationAction: WKNavigationAction,
                      decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
@@ -78,6 +80,43 @@ struct RevoraWebView: UIViewRepresentable {
             /* Other schemes such as mailto: hand over to the system. */
             UIApplication.shared.open(url, options: [:], completionHandler: nil)
             decisionHandler(.cancel)
+        }
+
+        /* "Download backup" in the iPhone app: write the file to temp storage and open the share sheet,
+           so the learner can save it to Files, AirDrop it or send it to another device. */
+        func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
+            guard message.name == "revoraSave",
+                  let body = message.body as? [String: Any],
+                  let text = body["text"] as? String else { return }
+            let rawName = (body["filename"] as? String) ?? "revora-backup.json"
+            let safeName = rawName
+                .replacingOccurrences(of: "/", with: "-")
+                .replacingOccurrences(of: "\\", with: "-")
+            let name = safeName.isEmpty ? "revora-backup.json" : safeName
+            let url = FileManager.default.temporaryDirectory.appendingPathComponent(name)
+            do {
+                try text.write(to: url, atomically: true, encoding: .utf8)
+            } catch {
+                return
+            }
+            DispatchQueue.main.async {
+                let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+                guard let window = scenes.flatMap({ $0.windows }).first(where: { $0.isKeyWindow }),
+                      var top = window.rootViewController else {
+                    try? FileManager.default.removeItem(at: url)
+                    return
+                }
+                while let presented = top.presentedViewController { top = presented }
+                let share = UIActivityViewController(activityItems: [url], applicationActivities: nil)
+                share.completionWithItemsHandler = { _, _, _, _ in
+                    try? FileManager.default.removeItem(at: url)
+                }
+                if let pop = share.popoverPresentationController {
+                    pop.sourceView = top.view
+                    pop.sourceRect = CGRect(x: top.view.bounds.midX, y: top.view.bounds.midY, width: 0, height: 0)
+                }
+                top.present(share, animated: true, completion: nil)
+            }
         }
 
         /* target=_blank links open in Safari instead of spawning a blank web view. */
