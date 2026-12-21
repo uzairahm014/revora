@@ -64,6 +64,9 @@
   function clampNum(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
   function uid(prefix) { return prefix + Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
   function clean(v, max) { return String(v == null ? "" : v).replace(/\s+/g, " ").trim().slice(0, max || 200); }
+  function cleanMulti(v, max) {
+    return String(v == null ? "" : v).replace(/\r\n?/g, "\n").split("\n").map(function (line) { return line.replace(/[ \t]+$/g, ""); }).join("\n").replace(/\n{3,}/g, "\n\n").trim().slice(0, max || MAX_TEXT);
+  }
   function todayKey() { const d = new Date(); return d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate()); }
   function prettyDate(key) {
     const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(key || ""));
@@ -107,13 +110,13 @@
         yearGroup: clean(p.yearGroup, 40),
         duration: clampNum(Number(p.duration) || 60, 5, 240),
         date: /^\d{4}-\d{2}-\d{2}$/.test(String(p.date || "")) ? p.date : "",
-        objectives: clean(p.objectives, MAX_TEXT),
+        objectives: cleanMulti(p.objectives, MAX_TEXT),
         keywords: clean(p.keywords, 400),
-        starter: clean(p.starter, MAX_TEXT),
-        main: clean(p.main, MAX_TEXT),
-        differentiation: clean(p.differentiation, MAX_TEXT),
-        assessment: clean(p.assessment, MAX_TEXT),
-        plenary: clean(p.plenary, MAX_TEXT),
+        starter: cleanMulti(p.starter, MAX_TEXT),
+        main: cleanMulti(p.main, MAX_TEXT),
+        differentiation: cleanMulti(p.differentiation, MAX_TEXT),
+        assessment: cleanMulti(p.assessment, MAX_TEXT),
+        plenary: cleanMulti(p.plenary, MAX_TEXT),
         homework: clean(p.homework, 500),
         resources: clean(p.resources, 400),
         createdAt: Number(p.createdAt) || Date.now(),
@@ -209,12 +212,8 @@
   /* ---------- module view state ---------- */
   let activeTab = "worksheets";
   let activePlanId = null;
-  let activeRubricId = null;
   let activeAssessmentId = null;
-  let printedHTML = "";
-  let printedTitle = "Revora Teacher Hub";
   let bankQuery = { year: "", subject: "", topic: "", text: "", showAnswers: true };
-  let planSaveTimer = null;
   const timerState = { running: false, endsAt: 0, remaining: 0, timerId: null };
   let timerLoaded = false;
 
@@ -257,18 +256,6 @@
     if (!q) return "";
     if (q.type === "mcq" && Array.isArray(q.options) && Number.isInteger(q.correct)) return String(q.options[q.correct] == null ? "" : q.options[q.correct]);
     return String(q.answer == null ? "" : q.answer);
-  }
-  /* Flat list of every question in the bank with its topic info, for worksheets + explorer. */
-  function bankIndex() {
-    const bank = Bank();
-    if (!bank || !Array.isArray(bank.topics)) return [];
-    const out = [];
-    bank.topics.forEach(function (t) {
-      (t.questions || []).forEach(function (q) {
-        out.push({ q: q, topic: t });
-      });
-    });
-    return out;
   }
   function findQuestionsByIds(ids) {
     const bank = Bank();
@@ -511,13 +498,21 @@
      CLASS TIMER
      ===================================================================== */
   let audioCtx = null;
-  function beep() {
+  /* Create or resume the audio context on a user click so the end beep is allowed later. */
+  function ensureAudioCtx() {
     try {
       const Ctx = window.AudioContext || window.webkitAudioContext;
-      if (!Ctx) return false;
+      if (!Ctx) return null;
       if (!audioCtx) audioCtx = new Ctx();
-      if (typeof audioCtx.resume === "function") audioCtx.resume();
-      const now = audioCtx.currentTime;
+      if (audioCtx.state === "suspended" && typeof audioCtx.resume === "function") audioCtx.resume();
+      return audioCtx;
+    } catch (e) { return null; }
+  }
+  function beep() {
+    try {
+      const ctx = ensureAudioCtx();
+      if (!ctx) return false;
+      const now = ctx.currentTime;
       [0, 0.25, 0.5].forEach(function (offset) {
         const osc = audioCtx.createOscillator();
         const gain = audioCtx.createGain();
@@ -526,7 +521,7 @@
         gain.gain.setValueAtTime(0.0001, now + offset);
         gain.gain.exponentialRampToValueAtTime(0.22, now + offset + 0.02);
         gain.gain.exponentialRampToValueAtTime(0.0001, now + offset + 0.18);
-        osc.connect(gain); gain.connect(audioCtx.destination);
+        osc.connect(gain); gain.connect(ctx.destination);
         osc.start(now + offset); osc.stop(now + offset + 0.2);
       });
       return true;
@@ -539,13 +534,11 @@
     if (timerState.running) return Math.max(0, Math.ceil((timerState.endsAt - Date.now()) / 1000));
     return timerState.remaining;
   }
-  function timerDisplay() {
-    return clockText(timerState.remaining);
-  }
   function syncTimerDom() {
     if (typeof document === "undefined") return;
     const root = document.getElementById("tch-root");
-    if (!root) { stopTimerTicker(); timerState.running = false; return; }
+    /* Off the Teacher Hub page: keep the timer running, only skip DOM updates. */
+    if (!root) return;
     const timeEl = document.getElementById("tch-timer-time");
     if (timeEl) timeEl.textContent = clockText(timerState.running ? timerRemaining() : timerState.remaining);
     const startBtn = root.querySelector('[data-action="tch-timer-start"]');
@@ -556,12 +549,12 @@
     if (resetBtn) resetBtn.disabled = !timerState.running && timerState.remaining === loadStore().timer.seconds;
     const card = root.querySelector(".tch-timer-card");
     if (card) card.classList.toggle("is-done", !timerState.running && timerState.remaining === 0);
+    const heading = document.getElementById("tch-timer-h");
+    if (heading) heading.textContent = !timerState.running && timerState.remaining === 0 ? "Time is up" : (loadStore().timer.label || "Task time");
   }
   function ensureTimerTicker() {
     if (timerState.timerId) return;
     timerState.timerId = setInterval(function () {
-      const root = typeof document !== "undefined" ? document.getElementById("tch-root") : null;
-      if (!root) { stopTimerTicker(); timerState.running = false; return; }
       if (!timerState.running) return;
       const left = timerRemaining();
       if (left <= 0) {
@@ -594,11 +587,6 @@
     let out = "";
     for (let i = 0; i < n; i++) out += "<span></span>";
     return '<div class="tch-print-lines" aria-hidden="true">' + out + "</div>";
-  }
-  function boxesHTML(n) {
-    let out = "";
-    for (let i = 0; i < n; i++) out += "<span></span>";
-    return '<div class="tch-print-boxes" aria-hidden="true">' + out + "</div>";
   }
   function printHead(title, sub) {
     return '<header class="tch-sheet-head"><div class="tch-sheet-brand">Revora Teacher Hub · Printable</div><h1>' + esc(title) + "</h1><p>" + esc(sub) + "</p></header>" +
@@ -982,7 +970,7 @@
     const db = loadStore();
     const seconds = timerState.running ? timerRemaining() : timerState.remaining;
     const done = !timerState.running && timerState.remaining === 0;
-    const label = timerState.running || timerState.remaining !== db.timer.seconds ? (db.timer.label || "Task time") : (db.timer.label || "Task time");
+    const label = db.timer.label || "Task time";
     return '<div class="tch-grid tch-grid-timer">' +
       '<section class="tch-card tch-timer-card' + (done ? " is-done" : "") + '" aria-labelledby="tch-timer-h">' +
         '<div class="tch-card-head"><div><span class="kicker">Class timer</span><h2 id="tch-timer-h">' + (done ? "Time is up" : esc(label)) + '</h2><p>Counts down while the tab is open and beeps when time is up.</p></div></div>' +
@@ -1311,13 +1299,12 @@
   function openPrint(html, title) {
     if (!html) { toast("Nothing to print yet.", { icon: "info" }); return; }
     const U = UI();
-    printedHTML = html;
-    printedTitle = title || "Revora Teacher Hub";
+    const printTitle = title || "Revora Teacher Hub";
     U.openModal({
       className: "modal-lg tch-print-modal",
-      label: "Print preview: " + printedTitle,
+      label: "Print preview: " + printTitle,
       html:
-        '<div class="tch-print-modal-head"><div><span class="kicker">Print preview</span><h3>' + esc(printedTitle) + '</h3><p>Use your browser print dialog. Choose “Save as PDF” to keep a copy.</p></div>' +
+        '<div class="tch-print-modal-head"><div><span class="kicker">Print preview</span><h3>' + esc(printTitle) + '</h3><p>Use your browser print dialog. Choose “Save as PDF” to keep a copy.</p></div>' +
           '<div class="tch-print-modal-actions"><button type="button" class="btn btn-primary" data-action="tch-print-run">' + icon("download", 16) + ' Print / Save as PDF</button></div></div>' +
         '<div class="tch-print-preview" id="tch-print-preview">' + html + "</div>"
     });
@@ -1343,7 +1330,7 @@
     else if (key === "title") p.title = clean(value, 120) || "Untitled lesson";
     else if (key === "date") p.date = /^\d{4}-\d{2}-\d{2}$/.test(String(value)) ? value : "";
     else if (key === "subject" || key === "yearGroup" || key === "keywords" || key === "resources" || key === "homework") p[key] = clean(value, key === "homework" ? 500 : 400);
-    else p[key] = String(value == null ? "" : value).slice(0, MAX_TEXT);
+    else p[key] = cleanMulti(value, MAX_TEXT);
     p.updatedAt = Date.now();
     persist();
   }
@@ -1579,7 +1566,7 @@
       timerState.endsAt = Date.now() + timerState.remaining * 1000;
       timerState.running = true;
       ensureTimerTicker();
-      beep(); // unlocks audio on this click so the end beep is allowed
+      ensureAudioCtx(); // unlock audio on this click so the end beep is allowed later
       syncTimerDom();
     },
     "tch-timer-pause": function () {
@@ -1754,10 +1741,6 @@
   /* =====================================================================
      DOM LISTENERS (own elements only)
      ===================================================================== */
-  function onTeachRoute() {
-    const a = App();
-    return !!(a && a.route && a.route.name === "teach");
-  }
   if (typeof document !== "undefined" && document.addEventListener) {
     document.addEventListener("input", function (e) {
       const el = e.target;
@@ -1877,6 +1860,10 @@
       if (el.getAttribute("data-tch-plan") === "title" && el.value.trim() === "") {
         el.value = "Untitled lesson";
         updatePlanField("title", "Untitled lesson");
+        const side = document.querySelector(".tch-plan-item.is-active strong");
+        if (side) side.textContent = "Untitled lesson";
+        const heading = document.getElementById("tch-plan-h");
+        if (heading) heading.textContent = "Untitled lesson";
         return;
       }
       const fld = el.getAttribute("data-tch-field");
@@ -1986,7 +1973,6 @@
       clearStore();
       activeTab = "worksheets";
       activePlanId = null;
-      activeRubricId = null;
       activeAssessmentId = null;
       bankQuery = { year: "", subject: "", topic: "", text: "", showAnswers: true };
     });
@@ -1999,7 +1985,7 @@
     getStore: loadStore,
     setTab: function (id) { if (TABS.some(function (t) { return t.id === id; })) activeTab = id; },
     _test: {
-      sanitizeStore: sanitizeStore, defaultStore: defaultStore,
+      sanitizeStore: sanitizeStore, defaultStore: defaultStore, cleanMulti: cleanMulti, syncTimerDom: syncTimerDom, ensureAudioCtx: ensureAudioCtx,
       shuffleWithRng: shuffleWithRng, filterQuestions: filterQuestions, pickQuestions: pickQuestions,
       answerText: answerText,       makeRng: makeRng, buildSheet: buildSheet, sheetHTML: sheetHTML, saveSheet: saveSheet,
       savedSheetToSheet: savedSheetToSheet, planPrintHTML: planPrintHTML, planSummary: planSummary, PLAN_FIELDS: PLAN_FIELDS,

@@ -62,9 +62,11 @@ let refreshCount = 0;
 /* Minimal DOM stub: enough to render, no real events. */
 const fakeEl = () => ({ textContent: "", innerHTML: "", hidden: false, value: "", classList: { toggle() {}, add() {}, remove() {} }, setAttribute() {}, getAttribute: () => null, focus() {}, scrollIntoView() {}, querySelector: () => null, querySelectorAll: () => [], addEventListener() {}, closest: () => null });
 const fakeRoot = fakeEl();
+let rootAvailable = true;
+globalThis.__setRoot = (v) => { rootAvailable = !!v; };
 globalThis.document = {
   addEventListener() {}, removeEventListener() {}, hidden: false,
-  getElementById: (id) => (id === "tch-root" ? fakeRoot : null), querySelector: () => null, querySelectorAll: () => [],
+  getElementById: (id) => (id === "tch-root" && rootAvailable ? fakeRoot : null), querySelector: () => null, querySelectorAll: () => [],
   createElement: fakeEl, body: { appendChild() {} }
 };
 globalThis.window.print = () => { printed += 1; };
@@ -277,6 +279,12 @@ checkTrue("timer view shows display", out.includes("tch-timer-time") && out.incl
 checkTrue("timer view has controls", out.includes("tch-timer-start") && out.includes("tch-timer-pause") && out.includes("tch-timer-reset"));
 A["tch-timer-start"]();
 checkTrue("timer running after start", T.timerState.running === true && T.timerState.endsAt > Date.now());
+globalThis.__setRoot(false);
+T.syncTimerDom();
+checkTrue("timer keeps running off the teach page", T.timerState.running === true && T.timerState.endsAt > Date.now());
+T.syncTimerDom();
+checkTrue("timer still running after a second off-page sync", T.timerState.running === true);
+globalThis.__setRoot(true);
 A["tch-timer-pause"]();
 checkTrue("timer paused", T.timerState.running === false && T.timerState.remaining <= 30 && T.timerState.remaining >= 29);
 A["tch-timer-reset"]();
@@ -384,6 +392,12 @@ checkTrue("unknown printable ignored", modal === null || !!modal);
 
 /* ---------- 12. sanitize + reset ---------- */
 check("sanitize non-object", T.sanitizeStore(null), JSON.parse(JSON.stringify(T.defaultStore())));
+const multi = T.sanitizeStore({ plans: [{ title: "Lines", objectives: "Line one\r\nLine two  \n\n\n\n- bullet", main: "A\nB\nC" }] });
+check("sanitize keeps plan line breaks", multi.plans[0].objectives, "Line one\nLine two\n\n- bullet");
+check("sanitize keeps main line breaks", multi.plans[0].main, "A\nB\nC");
+check("cleanMulti keeps single-line text", T.cleanMulti("  a   b  ", 50), "a   b");
+check("cleanMulti respects max length", T.cleanMulti("abcdefghij", 4), "abcd");
+check("ensureAudioCtx is safe without Web Audio", T.ensureAudioCtx(), null);
 const dirty = T.sanitizeStore({
   plans: [{ title: "  My lesson  ", duration: 9999, date: "bad" }, null],
   klass: { students: ["Ava", "Ava", "", "Ben"] },

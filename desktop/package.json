@@ -1,7 +1,7 @@
 {
   "name": "revora-desktop",
   "productName": "Revora",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "private": true,
   "description": "Revora desktop app — revision that rewards you. Loads the bundled offline web app.",
   "author": "Revora",

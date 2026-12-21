@@ -299,7 +299,7 @@ node scripts/check-advanced.mjs
 node scripts/check-teach.mjs
 ```
 
-Current result: all checks pass — **8,134 questions, 176 topics, 7 subjects**; scoring, accessibility (68 checks), flashcards (75), timetable (162), toolkit (184), Advanced Learning (156) and Teacher Hub (219) logic checks all green.
+Current result: all checks pass — **8,134 questions, 176 topics, 7 subjects**; scoring, accessibility (68 checks), flashcards (75), timetable (162), toolkit (184), Advanced Learning (156) and Teacher Hub (226) logic checks all green.
 
 The scoring check verifies: a blank exam adds nothing and earns no session, streak, badge or history credit; a partial exam pays only for correct answers and gets no completion or flawless bonus; a full exam gets the paper bonus and a flawless paper gets the flawless bonus; a Boss loss never pays the win or XP bonus; a Boss timeout counts as an answered miss; a Boss win pays the win bonus and +30 XP; Sprint bonuses need all 10 answers; Blitz pays only per correct answer; Smart Practice never sets a last topic.
 
