@@ -1,0 +1,13 @@
+.vercel
+.DS_Store
+node_modules/
+desktop/node_modules/
+desktop/dist/
+desktop/app/
+desktop/build/
+desktop/runtime/
+ios/Web/
+ios/Revora/Web/
+ios/build/
+ios/out/
+ios/Revora.xcodeproj/

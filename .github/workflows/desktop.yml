@@ -1,0 +1,124 @@
+name: Build Revora desktop apps
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "desktop/**"
+      - "assets/**"
+      - "index.html"
+      - "manifest.webmanifest"
+      - "sw.js"
+      - "scripts/make-icons.py"
+      - ".github/workflows/desktop.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: revora-desktop-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  windows:
+    name: Windows EXE
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+
+      - name: Install desktop dependencies
+        working-directory: desktop
+        run: npm ci --no-audit --no-fund
+
+      - name: Ensure the Electron binary is downloaded
+        working-directory: desktop
+        run: node node_modules/electron/install.js
+
+      - name: Build Windows installer
+        working-directory: desktop
+        run: npm run dist:win
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+
+      - name: Check the installer exists
+        shell: bash
+        run: ls -la desktop/dist/Revora-Setup.exe
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Revora-Setup.exe
+          path: desktop/dist/Revora-Setup.exe
+          if-no-files-found: error
+          retention-days: 14
+
+  macos:
+    name: macOS DMG
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+
+      - name: Install desktop dependencies
+        working-directory: desktop
+        run: npm ci --no-audit --no-fund
+
+      - name: Ensure the Electron binary is downloaded
+        working-directory: desktop
+        run: node node_modules/electron/install.js
+
+      - name: Build macOS disk image (universal, unsigned)
+        working-directory: desktop
+        run: npm run dist:mac
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+
+      - name: Check the disk image exists
+        run: ls -la desktop/dist/Revora.dmg
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Revora.dmg
+          path: desktop/dist/Revora.dmg
+          if-no-files-found: error
+          retention-days: 14
+
+  publish:
+    name: Publish latest desktop builds
+    needs: [windows, macos]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: release
+          merge-multiple: true
+
+      - name: List release files
+        run: ls -la release
+
+      - name: Upload to the rolling app-latest release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          gh release view app-latest --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 || \
+            gh release create app-latest --repo "$GITHUB_REPOSITORY" --target main \
+              --title "Revora app - latest builds" \
+              --notes "Latest unsigned desktop builds: Windows installer (Revora-Setup.exe) and macOS disk image (Revora.dmg). Built automatically by GitHub Actions from the main branch." \
+              --prerelease || true
+          gh release upload app-latest release/Revora-Setup.exe release/Revora.dmg --repo "$GITHUB_REPOSITORY" --clobber
+          gh release view app-latest --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name'

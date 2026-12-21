@@ -1,0 +1,64 @@
+{
+  "name": "revora-desktop",
+  "productName": "Revora",
+  "version": "1.1.0",
+  "private": true,
+  "description": "Revora desktop app — revision that rewards you. Loads the bundled offline web app.",
+  "author": "Revora",
+  "license": "UNLICENSED",
+  "main": "main.js",
+  "scripts": {
+    "postinstall": "node node_modules/electron/install.js",
+    "prepare-app": "node scripts/prepare-app.mjs",
+    "start": "node scripts/prepare-app.mjs && electron .",
+    "smoke": "node scripts/prepare-app.mjs && electron . --smoke",
+    "dist:win": "node scripts/prepare-app.mjs && electron-builder --win --x64 --publish never",
+    "dist:mac": "node scripts/prepare-app.mjs && electron-builder --mac --universal --publish never"
+  },
+  "devDependencies": {
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "uk.revora.app",
+    "productName": "Revora",
+    "copyright": "Copyright © 2026 Revora",
+    "asar": true,
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "main.js",
+      "app/**/*",
+      "runtime/**/*",
+      "package.json"
+    ],
+    "win": {
+      "target": "nsis",
+      "icon": "build/icon.ico",
+      "artifactName": "Revora-Setup.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Revora"
+    },
+    "mac": {
+      "target": "dmg",
+      "category": "public.app-category.education",
+      "icon": "build/icon.png",
+      "identity": null,
+      "hardenedRuntime": false,
+      "gatekeeperAssess": false,
+      "minimumSystemVersion": "11.0",
+      "artifactName": "Revora.${ext}"
+    },
+    "dmg": {
+      "title": "Revora"
+    }
+  }
+}

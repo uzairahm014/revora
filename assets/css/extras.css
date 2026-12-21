@@ -1,0 +1,53 @@
+/* Session extras: mock exam report, read-aloud and speak-answer controls. */
+
+/* ---------- mock exam report ---------- */
+.rep-card {
+  margin-top: 18px; padding: 20px 22px; border-radius: var(--r-lg);
+  background: var(--surface); border: 1px solid var(--line); box-shadow: var(--shadow);
+  color: var(--ink); text-align: left;
+}
+.rep-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+.rep-head h2 { font-family: var(--font-display); font-size: clamp(20px, 2.2vw, 26px); letter-spacing: -0.02em; line-height: 1.12; }
+.rep-time {
+  display: inline-flex; align-items: center; gap: 6px; padding: 7px 11px; border-radius: 999px;
+  background: var(--bg); border: 1px solid var(--line); font-size: 12px; font-weight: 600; color: var(--muted);
+}
+.rep-rows { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px 18px; }
+.rep-row { display: flex; flex-direction: column; gap: 6px; }
+.rep-top { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.rep-top strong { font-size: 13.5px; line-height: 1.3; }
+.rep-top strong small { display: inline-block; margin-left: 6px; font-weight: 600; font-size: 11px; color: var(--muted-2); }
+.rep-top span { font-size: 12px; font-weight: 700; color: var(--muted); white-space: nowrap; }
+.rep-row .bar span { background: var(--ink); }
+.rep-insights {
+  margin-top: 16px; padding: 13px 15px; border-radius: 16px; background: var(--bg); border: 1px solid var(--line);
+  display: flex; flex-direction: column; gap: 6px; font-size: 13px; line-height: 1.5;
+}
+.rep-insights p { margin: 0; color: var(--ink-2); }
+.rep-insights strong { color: var(--ink); }
+.rep-actions { margin-top: 14px; display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* ---------- read-aloud + speak-answer ---------- */
+.q-tts, .mic-btn {
+  width: 34px; height: 34px; border-radius: 11px; display: inline-grid; place-items: center;
+  border: 1px solid rgba(17, 23, 19, 0.14); background: rgba(255, 255, 255, 0.65); color: var(--t-ink, #111713);
+  cursor: pointer; flex-shrink: 0; transition: transform 0.15s ease, background 0.15s ease;
+}
+.q-tts:hover, .mic-btn:hover { background: #fff; transform: translateY(-1px); }
+.q-tts:focus-visible, .mic-btn:focus-visible { outline: 3px solid var(--t-ink, #111713); outline-offset: 2px; }
+.mic-btn { width: 42px; height: 42px; border-radius: 13px; }
+.mic-btn.is-listening {
+  background: var(--coral); color: #fff; border-color: var(--coral);
+  animation: micPulse 1s ease-in-out infinite;
+}
+@keyframes micPulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(255, 122, 89, 0.45); }
+  50% { box-shadow: 0 0 0 7px rgba(255, 122, 89, 0); }
+}
+html.reduce-motion .mic-btn.is-listening { animation: none; }
+
+@media (max-width: 640px) {
+  .rep-card { padding: 16px; }
+  .rep-time { font-size: 11.5px; }
+  .rep-rows { grid-template-columns: 1fr; }
+}

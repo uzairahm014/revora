@@ -1,0 +1,98 @@
+name: Build Revora iPhone app
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "ios/**"
+      - "assets/**"
+      - "index.html"
+      - "manifest.webmanifest"
+      - "sw.js"
+      - ".github/workflows/ios.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: revora-ios-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  ipa:
+    name: iPhone IPA (unsigned)
+    runs-on: macos-15
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Copy the web app into the iOS bundle folder
+        run: bash ios/prepare-web.sh
+
+      - name: Generate the Xcode project
+        working-directory: ios
+        run: xcodegen generate
+
+      - name: Build the app without code signing
+        working-directory: ios
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project Revora.xcodeproj \
+            -scheme Revora \
+            -sdk iphoneos \
+            -configuration Release \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGN_ENTITLEMENTS="" \
+            build
+
+      - name: Package the IPA
+        working-directory: ios
+        run: |
+          set -euo pipefail
+          rm -rf out
+          mkdir -p out/Payload
+          cp -R build/Build/Products/Release-iphoneos/Revora.app out/Payload/Revora.app
+          cd out
+          zip -qry Revora.ipa Payload
+          unzip -l Revora.ipa | grep -E "Payload/Revora.app/(Info.plist|Revora)$"
+          unzip -l Revora.ipa | grep -E "Payload/Revora.app/Web/(index.html|assets/js/app.js)$"
+          ls -la Revora.ipa
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Revora.ipa
+          path: ios/out/Revora.ipa
+          if-no-files-found: error
+          retention-days: 14
+
+  publish:
+    name: Publish IPA to the latest release
+    needs: [ipa]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Revora.ipa
+          path: release
+
+      - name: Upload the IPA to the rolling app-latest release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          gh release view app-latest --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 || \
+            gh release create app-latest --repo "$GITHUB_REPOSITORY" --target main \
+              --title "Revora app - latest builds" \
+              --notes "Latest unsigned builds: Windows installer (Revora-Setup.exe), macOS disk image (Revora.dmg) and iPhone package (Revora.ipa). The IPA is unsigned and must be sideloaded with a tool such as AltStore or Sideloadly. Built automatically by GitHub Actions from the main branch." \
+              --prerelease || true
+          gh release upload app-latest release/Revora.ipa --repo "$GITHUB_REPOSITORY" --clobber
+          gh release view app-latest --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name'
