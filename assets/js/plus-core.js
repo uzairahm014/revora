@@ -185,7 +185,7 @@
     const html =
       '<section class="plus-hub" aria-label="Study hub">' +
         '<div class="plus-hub-head"><div><span class="kicker">More ways to learn</span><h2>Your study hub</h2></div>' +
-          '<span class="plus-hub-note">Flashcards, timetables, mock-exam reports, tools, advanced challenges and accessibility — all included.</span></div>' +
+          '<span class="plus-hub-note">Flashcards, timetables, mock-exam reports, revision guides, tools, advanced challenges and accessibility — all included.</span></div>' +
         '<div class="plus-hub-grid">' + tiles + "</div>" +
         '<div class="plus-dl">' +
           '<div class="plus-dl-copy"><span class="kicker kicker-on-dark">Revora app</span><strong>Take Revora with you</strong>' +

@@ -1,12 +1,12 @@
-# Revora — Completion Report (v1.1.1)
+# Revora — Completion Report (v1.2.0)
 
 Date: 21 December 2026
 
-This report says what is built, what is checked, and what is **not** built. Revora is honest about its limits: it is a complete, working, local-first revision product with no backend. The parts of the full vision that need accounts, a server, paid services or staff (AI tutor, payments, portals, community, analytics) are not built.
+This report says what is built, what is checked, and what is **not** built. Revora is honest about its limits: it is a complete, working, local-first revision product with no backend. The parts of the full vision that need accounts, a server, paid services or staff (AI tutor, payments, portals, community, analytics) are not built. A service recommendation and costs for accounts and cloud sync are in section 4; no service has been signed up for.
 
 ---
 
-## 1. What was built in v1.1.0 and v1.1.1
+## 1. What was built in v1.1.0, v1.1.1 and v1.2.0
 
 All original Revora v1.0.2 features stay in place and still work: the 8,134-question bank (176 topics, 7 subjects, Years 7–11), Sprint, Blitz, Boss Battle, Exam Paper, Smart Practice, hints, marking, mastery, XP, levels, points, daily goal, day streak, daily quests, badges, sample league, preview rewards and Settings.
 
@@ -22,6 +22,22 @@ All original Revora v1.0.2 features stay in place and still work: the 8,134-ques
 - **Printables library (12):** Frayer model, KWL chart, Venn diagram, Cornell notes, exit tickets, revision mat, essay plan, weekly revision timetable, exam technique guide, questioning planner, practical write-up frame and peer feedback slips. Each opens a print preview and prints or saves as PDF.
 - Mobile **More** sheet fix: choosing a study area from the sheet now closes it and opens the page.
 
+**v1.2.0 adds Revision Guides and Backup & sync** (both local-first, no account needed):
+
+- **Revision Guides** (`#/guides`):
+  - A topic guide for all 176 topics built from the real question bank: key facts (all 2,647 fact pairs across 176 topics), a 6-question quick check with show/hide answers and explanations, shuffle, mastery for the topic, and buttons to start Sprint, Boss Battle, Exam Paper or Smart Practice on that topic.
+  - A **key-term glossary** of 2,632 unique key terms: live search across terms and definitions, subject filter, term-first ranking, result counts, empty state and Open guide.
+  - **Print revision sheet:** a printable (or PDF) sheet with key facts, test-yourself questions and an answer key page; clearly marked as Revora original practice, not an exam board paper.
+  - Remembers the last year, subject, topic and tab on the device.
+- **Backup & sync** (`#/backup`):
+  - **Download backup file:** one JSON file with every `revora_*_v1` key (progress and XP, accessibility, notifications, flashcards, revision timetable, study tools, Advanced Learning, Teacher Hub, revision guide settings, backup history).
+  - **Copy backup text** as a fallback when downloads are blocked.
+  - **Restore:** file picker, validation, a plain summary of what the file holds, confirm dialog, then replace all Revora data on the device and reload.
+  - Lists what is saved on the device, its size, and the last backup and restore times.
+  - A cloud sync card states clearly that student accounts and sync are **not connected**; backup files are not encrypted and should be kept private.
+  - This is manual transfer with a file, not live sync. Real accounts and automatic cloud sync are still not built (see section 3).
+- Version bumped to **1.2.0** for web, desktop wrapper and iOS wrapper; `npm run check:all` now includes `check-guides.mjs` and `check-backup.mjs`.
+
 ### New student features (all working and saved on the device)
 
 | Area | Route | What works |
@@ -34,6 +50,8 @@ All original Revora v1.0.2 features stay in place and still work: the 8,134-ques
 | Accessibility & SEND | `#/access` | Light/Dark/System theme, accent colours, overlay colours; font size, line spacing, letter spacing, easy-read spacing, dyslexia-friendly font, high contrast, reduce clutter, reading ruler, simplify questions, distraction-reduced focus mode, break reminders, reduced motion; extra working time (+25% / +50%) for Boss and Exam Paper; read aloud with speed and voice test; speak your answer; keyboard guide; reset that leaves progress alone. Free for everyone |
 | Notifications | Bell in top bar | In-app notification centre with unread badge, mark one read, mark all read, clear; reminder settings and time picker; automatic reminders for daily goal, flashcards due, exam countdowns (7/3/1/0 days), today's plan, streak protection, weekly report on Sunday evening; events pushed from flashcards, timetable, focus timer, Advanced Learning and achievements; optional browser notifications while the app is open |
 | Teacher Hub (v1.1.1) | `#/teach` | 8 tabs: worksheet maker, lesson planner, class tools, class timer, rubric maker, markbook, question explorer and 12 printables — see above |
+| Revision Guides (v1.2.0) | `#/guides` | 176 topic guides with key facts (2,647), a 6-question quick check with show/hide answers and explanations, shuffle, mastery, practice buttons (Sprint, Boss, Exam Paper, Smart Practice), printable revision sheet with answer key, and a 2,632-term glossary with search, subject filter and open-guide links |
+| Backup & sync (v1.2.0) | `#/backup` | Lists saved data with counts and size; download a JSON backup of all Revora keys; copy backup text; restore with validation, summary and confirm; last backup and restore times; honest "not connected" cloud sync card |
 | Session extras | — | Extra-time factor in Boss and Exam Paper timers (exam shows 18:45 with +25%); **Read aloud** button on every question; **Speak your answer** mic button on practice typed answers; **mock exam report** after an Exam Paper (marks, time used, topic breakdown, unanswered questions, weakest topic to revise first, next mock suggestion, one-click Sprint on the weakest topic) |
 
 ### Platform and packaging
@@ -55,13 +73,19 @@ All original Revora v1.0.2 features stay in place and still work: the 8,134-ques
 ## 2. What was checked
 
 - `node --check` on every JavaScript file (web, service worker, desktop, module checks): pass.
-- `npm run check:all` (`scripts/validate-bank.mjs`, `check-scoring.mjs`, `check-access.mjs`, `check-flashcards.mjs`, `check-plan.mjs`, `check-toolkit.mjs`, `check-advanced.mjs`, `check-teach.mjs`): all pass — 8,134 questions, 176 topics, 7 subjects; 68 accessibility checks, 75 flashcard checks, 162 timetable checks, 184 toolkit checks, 156 Advanced Learning checks, 226 Teacher Hub checks, all scoring rules.
+- `npm run check:all` (`scripts/validate-bank.mjs`, `check-scoring.mjs`, `check-access.mjs`, `check-flashcards.mjs`, `check-plan.mjs`, `check-toolkit.mjs`, `check-advanced.mjs`, `check-teach.mjs`, `check-guides.mjs`, `check-backup.mjs`): all pass — 8,134 questions, 176 topics, 7 subjects; 68 accessibility checks, 75 flashcard checks, 162 timetable checks, 184 toolkit checks, 156 Advanced Learning checks, 226 Teacher Hub checks, 98 Revision Guides checks, 79 Backup & sync checks, all scoring rules.
+- Revision Guides browser testing (local server, 1280 px and 390 px wide): initial guide (Number sense & place value, 13 facts, 6 questions, answers hidden), year/subject/topic pickers, quick check shuffle changes the questions and hides answers again, show/hide answers, print preview with sheet facts/questions/answer key and the print dialog called once, all four practice buttons pass the correct session options, glossary search “photosynthesis” (10 of 10 matches, focus kept), subject filter empty state, clear search, “fraction” in Maths (19 matches), Open guide jumps to the right topic, home Study hub tiles (8), mobile More sheet opens, navigates and closes, zero console errors, no horizontal overflow at 390 px on both tabs and the open print preview.
+- Backup & sync browser testing: page lists 8 saved sections and size; Download builds `revora-backup-2026-12-21.json` with 8 valid sections and records the last backup time; invalid file shows an error message and opens no confirm dialog; valid file opens the confirm dialog with a plain summary; confirming restores the earlier progress and guide selection, updates the last restore time, reloads the page and leaves zero console errors; no horizontal overflow at 390 px.
+- Backups and the same data can be verified by eye: the restored state showed the backup's guide (Maths · Year 9 · Indices, surds & standard form) and cleared a name changed after the backup.
 - Teacher Hub browser testing in Chromium (desktop and 390 px wide): worksheet maker (all controls, preview, seeded print preview and saved sheet, shuffle, print), lesson planner (create, autosave, duplicate, delete, print), class tools (add, duplicate guard, picker to exhaustion, reset, groups, seating and print), timer (saved start time, presets, custom, label, start/pause/reset), rubric maker (criteria, live preview, save, reopen, print), markbook (rename, total, live stats and bands, CSV, print, delete), question explorer (live search, counts, filters, hide answers), printables (all 12, view and print preview), home Study hub tile, mobile More sheet, zero console errors, no horizontal overflow on any of the 8 tabs at 390 px.
 - Browser testing in Chromium on the local server at 1280 px and 390 px wide: every route renders with zero console errors and no horizontal overflow at 390 px; flashcards (create topic deck, reveal, rate, back); timetable (add exam, generate 14-task plan, tick task, start Sprint from task); tools (focus timer, notes autosave, formula search, 118 elements, converter, calculator, quadratic solver); Advanced Learning (open pathway, start quiz, answer, worked solution, next, back); accessibility (theme, accent, font size, every toggle, prefs kept after reload, extra time gives 18:45 on the exam timer, read-aloud button appears, mic button appears on practice typed questions); notifications (reminders fired automatically, badge, panel list, mark one read and navigate, mark all read, settings toggle and time change, reset clears items but keeps prefs); Exam Paper with extra time, finish confirmation, mock exam report and Sprint recommendation button.
 - Reset flow: progress, flashcards, timetable and notifications clear; reminder preferences and accessibility preferences stay.
 - Electron smoke test and Windows installer build (local, before cleaning build output).
 
-**Not checked:** the macOS DMG and iPhone IPA were not built on this Windows machine; they are built only by GitHub Actions. Check the **Actions** tab and the `app-latest` release on GitHub for their result. No real iPhone, iPad, Mac, screen reader or physical microphone was tested. The Windows installer was built but not installed on a clean machine.
+- Release verification for **v1.1.1** (commit `50067d3`): both GitHub Actions runs succeeded (desktop: Windows EXE, macOS DMG, publish; iPhone: IPA, publish). Assets downloaded and checked: `Revora-Setup.exe` (PE32 NSIS installer, 122,222,366 bytes), `Revora.dmg` (Apple DMG v4 with `koly` trailer, 224,242,777 bytes) and `Revora.ipa` (IPA zip, 850,028 bytes, `Payload/Revora.app/Web/index.html` with `?v=1.1.1`, `Web/assets/js/teach.js` with the timer/plan fixes, `Info.plist`). Both desktop archives were unpacked and the bundled `app.asar` was checked: 54 files including `teach.js` with the timer and plan fixes. All three release links returned HTTP 200.
+- The **v1.2.0** push triggers both workflows to rebuild the three apps with the new modules; see the **Actions** tab and the `app-latest` release for the result of that run.
+
+**Not checked:** the desktop apps and IPA were not installed or opened on real Windows, macOS or iOS devices (the builds are unsigned). No real iPhone, iPad, Mac, screen reader or physical microphone was tested. The Windows installer was built but not installed on a clean machine. System browser notifications were not tested because permission was denied in the test browser.
 
 ---
 
@@ -71,7 +95,7 @@ The master prompt also asked for the items below. They are **not implemented**. 
 
 ### Needs accounts, a server and a database
 - Student registration, login, secure sessions, email verification, password reset.
-- Cloud sync across devices, backup and recovery, account deletion and data export.
+- Cloud sync across devices, server-side backup and recovery, account deletion with a server, and account data export. (A manual **Backup & sync** page with JSON download/copy/restore now exists in v1.2.0.)
 - PostgreSQL/Supabase database, migrations, row-level security, audit logs.
 - Real user profiles, age assurance, parental consent and consent records.
 - School, teacher and parent accounts and secure linking.
@@ -102,7 +126,7 @@ The master prompt also asked for the items below. They are **not implemented**. 
 
 ## 4. Suggested next steps (in order)
 
-1. **Accounts and sync:** create a Supabase project (free tier exists; check current limits), add email auth, a `profiles`/`progress` table with row-level security, and sync `revora_state_v1` (and module keys) per user. Requires the owner's account and approval.
+1. **Accounts and sync (recommended service, awaiting owner approval — nothing signed up yet):** **Supabase** (Auth + Postgres with row-level security) priced at **$0** for the Free plan (2 active projects, 500 MB database, 50,000 monthly active users, 1 GB storage, 5 GB egress; pauses after 7 days of low activity; no backups) or **from $25/month** for Pro (8 GB database, 100,000 monthly active users, 100 GB storage, 250 GB egress, daily backups kept 7 days, no pausing, spend cap on by default). Built-in auth email is limited to 2 emails per hour and team addresses, so real sign-ups need a custom sender: **Resend** Free ($0, 3,000 emails/month, 100/day) or Pro ($20/month for 50,000), plus a domain the owner controls for sending. Add email/password auth, a `profiles` table and a `user_data` table (one row per user per data key) with row-level security, then sync the existing module keys per user. Requires the owner's account, approval, a domain and UK GDPR/children's privacy review.
 2. **AI tutor:** add a server function (Vercel Function or Supabase Edge Function) that calls an AI provider with the key stored server-side, with per-user usage limits and clear "AI practice, not an official grade" wording. Requires owner approval for API cost.
 3. **Subscriptions:** connect Stripe Checkout, webhooks and entitlement checks on the server; gate only the advertised paid features; never gate accessibility features.
 4. **Teacher/parent portals and admin:** build on the same database with role-based permissions.

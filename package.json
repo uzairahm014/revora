@@ -1,9 +1,9 @@
 {
   "name": "revora",
-  "version": "1.1.1",
+  "version": "1.2.0",
   "private": true,
   "type": "module",
-  "description": "Revora — a gamified revision platform with 8,134 questions for Years 7–11, flashcards, a revision timetable, study tools, Advanced Learning, accessibility, notifications and a Teacher Hub with classroom tools and printables.",
+  "description": "Revora — a gamified revision platform with 8,134 questions for Years 7–11, revision guides and a key-term glossary, flashcards, a revision timetable, study tools, Advanced Learning, accessibility, notifications, backup files and a Teacher Hub with classroom tools and printables.",
   "scripts": {
     "start": "node serve.mjs",
     "validate": "node scripts/validate-bank.mjs",
@@ -14,6 +14,8 @@
     "check:toolkit": "node scripts/check-toolkit.mjs",
     "check:advanced": "node scripts/check-advanced.mjs",
     "check:teach": "node scripts/check-teach.mjs",
-    "check:all": "node scripts/validate-bank.mjs && node scripts/check-scoring.mjs && node scripts/check-access.mjs && node scripts/check-flashcards.mjs && node scripts/check-plan.mjs && node scripts/check-toolkit.mjs && node scripts/check-advanced.mjs && node scripts/check-teach.mjs"
+    "check:guides": "node scripts/check-guides.mjs",
+    "check:backup": "node scripts/check-backup.mjs",
+    "check:all": "node scripts/validate-bank.mjs && node scripts/check-scoring.mjs && node scripts/check-access.mjs && node scripts/check-flashcards.mjs && node scripts/check-plan.mjs && node scripts/check-toolkit.mjs && node scripts/check-advanced.mjs && node scripts/check-teach.mjs && node scripts/check-guides.mjs && node scripts/check-backup.mjs"
   }
 }

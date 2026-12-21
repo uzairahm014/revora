@@ -1,12 +1,12 @@
 # Revora
 
-**Learn smarter. Remember longer. Achieve more.** A gamified revision platform for England-style Years 7–11 with 8,134 questions across 7 subjects, game modes, flashcards with spaced repetition, a revision timetable, study tools, Advanced Learning challenges, accessibility and SEND support, notifications, and a Teacher Hub with classroom tools and printable teaching resources.
+**Learn smarter. Remember longer. Achieve more.** A gamified revision platform for England-style Years 7–11 with 8,134 questions across 7 subjects, game modes, revision guides with a key-term glossary, flashcards with spaced repetition, a revision timetable, study tools, Advanced Learning challenges, accessibility and SEND support, notifications, backup files, and a Teacher Hub with classroom tools and printable teaching resources.
 
 Live web app: **https://revora-learn.vercel.app**
 
 Revora is a self-contained static web app. It needs no build step, no dependencies and no account. Open it through the included local server (or directly from `index.html`) and start revising. It also ships as an installable web app (PWA), a Windows desktop app, a macOS app and an unsigned iPhone app built by GitHub Actions.
 
-> **Prototype notice:** question content follows England-style KS3 and GCSE topics but is not endorsed by any exam board and is not tied to a specific specification. Rewards are a preview catalogue: points and sample voucher codes work in the app, but real voucher codes and payouts are **not connected**. Accounts, cloud sync, AI tutoring, payments, teacher/parent/admin portals and community features are **not built** (the Teacher Hub is a local classroom toolbox with no accounts or class sync) — see [COMPLETION_REPORT.md](COMPLETION_REPORT.md) for the full, honest list.
+> **Prototype notice:** question content follows England-style KS3 and GCSE topics but is not endorsed by any exam board and is not tied to a specific specification. Rewards are a preview catalogue: points and sample voucher codes work in the app, but real voucher codes and payouts are **not connected**. Accounts, cloud sync, AI tutoring, payments, teacher/parent/admin portals and community features are **not built** (the Teacher Hub is a local classroom toolbox with no accounts or class sync). Until cloud sync is added, **Backup & sync** moves data between devices with a file — see [COMPLETION_REPORT.md](COMPLETION_REPORT.md) for the full, honest list.
 
 ---
 
@@ -113,9 +113,22 @@ Pick a **year → subject → topic**, then choose how to play. Filter topics by
 - **Read aloud and speak answer:** when turned on in Accessibility, every question shows a **Read aloud** button, and practice typed answers show a **Speak your answer** button (browser speech recognition).
 - **Keyboard:** `A`–`D` or `1`–`4` to answer, `Enter` to submit or continue, `H` or `?` for a hint, `Esc` to leave (with confirmation), arrow keys in exams, `Ctrl/Cmd + K` for search.
 
-### Study hub and Teacher Hub — new in v1.1
+### Study hub — new in v1.1 and v1.2
 
-Six extra pages plug into the app through a small registry (`assets/js/plus-core.js`, documented in [PLUS_CONTRACT.md](PLUS_CONTRACT.md)). They appear in the sidebar, in the home **Study hub** tiles and in the mobile **More** sheet.
+Eight extra pages plug into the app through a small registry (`assets/js/plus-core.js`, documented in [PLUS_CONTRACT.md](PLUS_CONTRACT.md)). They appear in the sidebar, in the home **Study hub** tiles and in the mobile **More** sheet.
+
+**Revision Guides** (`#/guides`) — new in v1.2
+- A **topic guide for all 176 topics**: key facts, a 6-question quick check with show/hide answers and explanations, shuffle, your mastery for the topic, and buttons to start Sprint, Boss Battle, Exam Paper or Smart Practice on that topic.
+- A **key-term glossary** with all 2,632 key terms from every subject: live search, subject filter, term-first ranking and an Open guide button for each term.
+- **Print revision sheet:** a printable (or PDF) sheet with key facts, test-yourself questions and an answer key page. Clearly marked as Revora original practice, not an exam board paper.
+- Remembers your last year, subject, topic and tab on this device.
+
+**Backup & sync** (`#/backup`) — new in v1.2
+- **Download backup file:** one JSON file with all Revora data in this browser (progress, accessibility, notifications, flashcards, timetable, study tools, Advanced Learning, Teacher Hub and revision guides).
+- **Copy backup text** for browsers or apps where downloads are blocked.
+- **Restore:** pick a backup file, see a plain summary of what it holds, confirm, and Revora replaces all data on this device and reloads.
+- Shows what is saved here, its size, and the last backup and restore times.
+- The cloud sync card states clearly that student accounts and sync are **not connected**. Backup files are not encrypted, so keep them private.
 
 **Flashcards** (`#/flashcards`)
 - Build a deck from any topic (up to 40 cards) or create, edit and delete manual cards and decks.
@@ -218,7 +231,7 @@ revora/
 ├── COMPLETION_REPORT.md        What is built, what is not, and why
 ├── PLUS_CONTRACT.md            Developer notes for the plug-in module registry
 ├── assets/
-│   ├── css/                    styles.css + one stylesheet per module (access, plus, notify, flashcards, plan, toolkit, advanced, extras)
+│   ├── css/                    styles.css + one stylesheet per module (access, plus, notify, flashcards, plan, toolkit, advanced, teach, guides, backup, extras)
 │   ├── fonts/                  Bricolage Grotesque, DM Sans, Atkinson Hyperlegible (+ OFL licence)
 │   ├── icons/                  App icons (180–1024 px, maskable, icon.ico)
 │   └── js/
@@ -239,6 +252,8 @@ revora/
 │       ├── advanced.js         Advanced Learning UI and certificates
 │       ├── access.js           Accessibility & SEND centre
 │       ├── teach.js            Teacher Hub: worksheets, lesson planner, class tools, timer, rubrics, markbook, explorer, printables
+│       ├── guides.js           Revision guides: key facts, quick checks, printable sheets, key-term glossary
+│       ├── backup.js           Backup & sync: download, copy and restore all Revora data
 │       └── app.js              Hooks, boot, hash router, delegated actions, keyboard shortcuts
 ├── desktop/                    Electron wrapper + electron-builder config (EXE, DMG)
 ├── ios/                        SwiftUI + WKWebView wrapper (XcodeGen, IPA)
@@ -252,7 +267,10 @@ revora/
     ├── check-toolkit.mjs       Study tools logic check
     ├── check-advanced.mjs      Advanced Learning data and quiz logic check
     ├── check-teach.mjs         Teacher Hub logic check (worksheets from the real bank, planner, markbook, timer, rubrics, printables)
-    └── make-icons.py           App icon generator (Python standard library only)
+    ├── check-guides.mjs        Revision guides logic check (facts, glossary, quick check, sheets, render, actions)
+    ├── check-backup.mjs        Backup & sync logic check (keys, format, parse, restore, summary, render, actions)
+    ├── make-icons.py           App icon generator (Python standard library only)
+    └── make-zip.py             Builds the release source zip (excludes build output and local folders)
 ```
 
 ---
@@ -260,7 +278,8 @@ revora/
 ## Data and privacy
 
 - Everything is stored in this browser's or app's `localStorage`. There is no backend, no account, no analytics and no network requests at runtime.
-- Storage keys: `revora_state_v1` (progress, points, settings), `revora_prefs_v1` (accessibility and appearance), `revora_notify_v1` (notifications and reminder settings), `revora_flashcards_v1`, `revora_plan_v1`, `revora_tools_v1`, `revora_advanced_v1`, `revora_teach_v1` (teacher plans, class list, rubrics, markbook, saved sheets).
+- Storage keys: `revora_state_v1` (progress, points, settings), `revora_prefs_v1` (accessibility and appearance), `revora_notify_v1` (notifications and reminder settings), `revora_flashcards_v1`, `revora_plan_v1`, `revora_tools_v1`, `revora_advanced_v1`, `revora_teach_v1` (teacher plans, class list, rubrics, markbook, saved sheets), `revora_guides_v1` (last guide selection), `revora_backup_v1` (last backup and restore times).
+- **Backup files** (`#/backup`) contain every `revora_*_v1` key as JSON. The file is not encrypted and can hold notes and Teacher Hub class lists and marks, so keep it private. Restoring replaces all Revora data on that device.
 - **Reset all progress** in Settings clears progress and the Study hub data (with a confirmation step) and reopens onboarding. Accessibility preferences and reminder settings are kept.
 - The service worker caches app files for offline use. Nothing is uploaded.
 - The name field is optional and stays on the device.
@@ -297,15 +316,19 @@ node scripts/check-plan.mjs
 node scripts/check-toolkit.mjs
 node scripts/check-advanced.mjs
 node scripts/check-teach.mjs
+node scripts/check-guides.mjs
+node scripts/check-backup.mjs
 ```
 
-Current result: all checks pass — **8,134 questions, 176 topics, 7 subjects**; scoring, accessibility (68 checks), flashcards (75), timetable (162), toolkit (184), Advanced Learning (156) and Teacher Hub (226) logic checks all green.
+Current result: all checks pass — **8,134 questions, 176 topics, 7 subjects**; scoring, accessibility (68 checks), flashcards (75), timetable (162), toolkit (184), Advanced Learning (156), Teacher Hub (226), Revision Guides (98), Backup & sync (79) logic checks all green.
 
 The scoring check verifies: a blank exam adds nothing and earns no session, streak, badge or history credit; a partial exam pays only for correct answers and gets no completion or flawless bonus; a full exam gets the paper bonus and a flawless paper gets the flawless bonus; a Boss loss never pays the win or XP bonus; a Boss timeout counts as an answered miss; a Boss win pays the win bonus and +30 XP; Sprint bonuses need all 10 answers; Blitz pays only per correct answer; Smart Practice never sets a last topic.
 
 Browser checks during development (Chromium, local server, 1280 px and 390 px wide): onboarding, Home and the Study hub tiles, all 7 original routes and all 5 new routes, Sprint, Boss, Exam Paper with extra time, read-aloud and the exam report, Smart Practice, flashcards (topic deck, reveal, rate, back), timetable (add exam, generate, tick task, start session), study tools (focus timer, notes autosave, formula search, periodic table, converter, calculator, quadratic solver), Advanced Learning (pathway, quiz, feedback, back), accessibility toggles and persistence after reload, notifications (reminders, badge, panel, mark read, mark all read, settings, reset behaviour) and zero console errors. No horizontal overflow on any route at 390 px.
 
 Teacher Hub browser checks: worksheet maker (type, style, year, subject, topic, count and title change the preview; preview, print preview and saved sheet use the same seeded questions; shuffle changes the set; print calls the browser print dialog), lesson planner (create, autosave, live title, duplicate, delete with confirm, print preview), class tools (bulk and single add, duplicate guard, fair picker to exhaustion, reset, groups, seating plan and print), class timer (saved start time, presets, custom time, label, start/pause/reset), rubric maker (add criteria, live total and preview, save, reopen, print with title), markbook (new assessment, rename, total marks, live average/percentage/bands, CSV export, print, delete), question explorer (search without losing focus, accurate match counts, filters, hide answers), printables (all 12 listed; view, print preview and print), mobile 390 px with no overflow on all 8 tabs, home Study hub tile and mobile More sheet (opens, navigates, closes).
+
+Revision Guides and Backup browser checks: 176 topic guides with facts and quick checks; year, subject and topic pickers; shuffle changes the set and hides answers; show/hide answers; mastery card; Sprint, Boss, Exam and Smart Practice buttons pass the right session options; print preview sheet with facts, questions and answer key, and the print dialog is called; glossary search keeps focus, counts are accurate, subject filter and empty state work, open guide jumps to the right topic; backup page lists saved sections, download makes the file and records the time, invalid file is rejected with a message and no confirm dialog, valid file opens a confirm with a plain summary, confirming restores the data, shows the last restore time and reloads; at 390 px there is no horizontal overflow on either new page or on the print sheet; zero console errors; home Study hub tiles (8), mobile More sheet opens, navigates to both new pages and closes; checks pass in Node (98 + 79).
 
 Desktop build checks: Electron smoke test loads the bundled app headless (`SMOKE_OK title="Revora — Revision that rewards you" questions=8134 topics=176 subjects=7`), and a Windows NSIS installer was built locally (122 MB, unsigned). The macOS DMG and iPhone IPA are built only on GitHub Actions macOS runners; see the release page for their status.
 
@@ -316,9 +339,11 @@ Not tested: real iPhone/iPad or Android devices, real macOS installs, screen rea
 ## Known limitations
 
 - **Preview rewards only.** No real payouts, no fulfilment partner, sample codes only.
-- **Local-only state.** Progress does not sync between devices or browsers; clearing browser data clears progress. There are no accounts.
+- **Local-only state.** Progress does not sync between devices or browsers by itself; clearing browser data clears progress. There are no accounts or cloud sync yet. Use **Backup & sync** (`#/backup`) to download a backup file and restore it on another device. A backup is a manual copy, not live sync: changes made after the backup are not included.
 - **No AI tutor, no payments, no portals.** The AI tutor, subscriptions and checkout, teacher/school portal (accounts, classes, invitations, homework and submissions), parent portal, admin dashboard, analytics, community features and moderation are not built. They need a secure backend and third-party services (see `COMPLETION_REPORT.md`).
-- **Teacher Hub is local to one device.** Plans, class lists, rubrics, marks and saved sheets are stored in this browser only. It does not sync across devices and is not a school management system. Do not enter student surnames, contact details or other personal data.
+- **Teacher Hub is local to one device.** Plans, class lists, rubrics, marks and saved sheets are stored in this browser only. It does not sync across devices by itself (a backup file includes Teacher Hub data) and it is not a school management system. Do not enter student surnames, contact details or other personal data.
+- **Revision guides are study aids, not full textbooks.** Key facts come from the topic fact pairs in the question bank and the quick check comes from the topic's practice questions. Topics without written facts show a note instead of a fact list. The glossary has 2,632 unique key terms after removing exact repeats.
+- **Backup files are not encrypted.** Anyone with the file can read the data in it. Backup & sync is not cloud sync and does not merge two devices: restoring replaces everything on the device.
 - **No database or server API.** Everything is client-side. Points, XP and redemptions can be edited by anyone with developer tools. This is fine for a prototype, not for real rewards.
 - **Reminders run while the app is open.** The notification engine checks reminders while Revora is open in a tab or installed app. Background push notifications on phones need a server with push credentials. Reminder delivery depends on the device clock and on the app being open at or after the reminder time.
 - **Browser notifications need permission.** If the browser blocks notifications, in-app notifications still work. iOS Safari supports web push only for Home Screen apps on iOS 16.4+.
