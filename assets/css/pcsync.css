@@ -50,6 +50,16 @@
 .pcs-compare-col h3 { font-family: var(--font-display); font-size: 15px; font-weight: 800; letter-spacing: -0.01em; line-height: 1.25; overflow-wrap: anywhere; }
 .pcs-list li { background: var(--bg); }
 
+/* ---------- results screen note: data waiting on the PC ---------- */
+.res-pc-note {
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+  max-width: 100%; margin: 12px auto 0; padding: 8px 13px;
+  border: 1.5px solid var(--ink); border-radius: 12px; background: var(--t-soft, #f3efe6);
+  color: var(--ink); font-size: calc(13px * var(--fs-scale, 1)); font-weight: 600; line-height: 1.4; text-align: left;
+}
+.res-pc-note:empty { display: none; }
+.res-pc-note svg { flex-shrink: 0; }
+
 /* ---------- responsive ---------- */
 @media (max-width: 720px) {
   .pcs-stats { grid-template-columns: minmax(0, 1fr); }

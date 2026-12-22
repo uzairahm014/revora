@@ -10,6 +10,7 @@
   const DEFAULT_PORT = 4174;
   const DEFAULT_URL = "http://127.0.0.1:" + DEFAULT_PORT;
   const BOOT_FLAG = "revora_pcsync_boot";
+  const LOADED_FLAG = "revora_pcsync_loaded";
   const MAX_META_VALUE = 2500000;
   const MAX_META_KEYS = 80;
   const LABELS = {
@@ -38,6 +39,18 @@
   }
   function sessionStore() {
     try { return typeof sessionStorage !== "undefined" ? sessionStorage : null; } catch (e) { return null; }
+  }
+  /* A one-shot session flag: write it before a reload, read and clear it once on the next page. */
+  function sessionFlag(key) {
+    return function (write) {
+      const ss = sessionStore();
+      try {
+        if (write) { if (ss) ss.setItem(key, "1"); return true; }
+        const had = !!(ss && ss.getItem(key));
+        if (ss && had) ss.removeItem(key);
+        return had;
+      } catch (e) { return false; }
+    };
   }
   function keyAllowed(k) {
     return typeof k === "string" && k.length <= 60 && DATA_KEY_RE.test(k);
@@ -118,7 +131,18 @@
     return cachedMeta;
   }
   let metaSaveFailed = false;
+  /* True when data from the PC is known to be waiting to load on this device. */
+  function isWaiting(meta) {
+    return !!(meta && meta.connectedAt > 0 && Number(meta.remoteReady) > 0);
+  }
+  /* Tell the page when data starts or stops waiting on the PC (the results screen shows a note). */
+  function announceWaiting(before, after) {
+    if (typeof document === "undefined" || typeof document.dispatchEvent !== "function") return;
+    if (isWaiting(before) === isWaiting(after)) return;
+    try { document.dispatchEvent(new CustomEvent("revora:pcsync-waiting")); } catch (e) { /* noop */ }
+  }
   function saveMetaTo(s, meta) {
+    const before = s === cachedStore && cachedMeta ? cachedMeta : null;
     const clean = sanitizeMeta(meta);
     let raw = null;
     metaSaveFailed = false;
@@ -129,6 +153,7 @@
     cachedStore = s;
     cachedRaw = raw;
     cachedMeta = clean;
+    if (s === storage()) announceWaiting(before, clean);
     return clean;
   }
   function loadMeta() { return loadMetaFrom(storage()); }
@@ -796,15 +821,8 @@
       now: o.now || nowMs,
       sessionOpen: o.sessionOpen || function () { const S = window.RevoraSession; return !!(S && S.isOpen && S.isOpen()); },
       reload: o.reload || function () { try { window.location.reload(); } catch (e) { /* noop */ } },
-      bootFlag: o.bootFlag || function (write) {
-        const ss = sessionStore();
-        try {
-          if (write) { if (ss) ss.setItem(BOOT_FLAG, "1"); return true; }
-          const had = !!(ss && ss.getItem(BOOT_FLAG));
-          if (ss && had) ss.removeItem(BOOT_FLAG);
-          return had;
-        } catch (e) { return false; }
-      }
+      bootFlag: o.bootFlag || sessionFlag(BOOT_FLAG),
+      loadedFlag: o.loadedFlag || sessionFlag(LOADED_FLAG)
     };
   }
 
@@ -853,6 +871,18 @@
     };
   }
 
+  /* Reload the page to show new data from the PC, and confirm the load once the new page is ready. */
+  function reloadWithNotice(e, msg) {
+    try { e.loadedFlag(true); } catch (err) { /* noop */ }
+    if (msg) toast(msg, { icon: "check" });
+    e.reload();
+  }
+  function bootNotice(e) {
+    if (!e.loadedFlag(false)) return false;
+    toast("Loaded new data from the PC.", { icon: "check" });
+    return true;
+  }
+
   /* On app start: if connected, send changes and load newer data from the PC (then reload once). */
   function bootSync(e) {
     const meta = loadMetaFrom(e.s);
@@ -871,7 +901,7 @@
       paintCard();
       if (r.applied > 0) {
         e.bootFlag(true);
-        e.reload();
+        reloadWithNotice(e);
         return r;
       }
       if (r.pendingPush) scheduleAuto(700);
@@ -898,8 +928,7 @@
       }
       paintCard();
       if (r.applied > 0) {
-        toast("Synced with the PC. Reloading…", { icon: "check" });
-        e.reload();
+        reloadWithNotice(e, "Synced with the PC. Reloading…");
         return r;
       }
       if (r.pendingPush) scheduleAuto(700);
@@ -909,6 +938,14 @@
       throw err;
     });
     return loadInFlight;
+  }
+
+  /* How many sections on the PC are known to be waiting to load on this device. */
+  function waitingFromPc() {
+    try {
+      const m = loadMeta();
+      return isWaiting(m) ? Math.max(0, Math.round(Number(m.remoteReady) || 0)) : 0;
+    } catch (e) { return 0; }
   }
 
   /* Called when a quiz or exam closes: load data from the PC that had to wait while it was open. */
@@ -950,9 +987,8 @@
           return;
         }
         if (r.applied > 0) {
-          toast("Synced with the PC. Reloading…", { icon: "check" });
           paintCard();
-          e.reload();
+          reloadWithNotice(e, "Synced with the PC. Reloading…");
           return;
         }
         paintCard();
@@ -1002,8 +1038,7 @@
       }
       pendingConnect = null;
       paintCard();
-      toast("Loaded the data from the PC. Reloading…", { icon: "check" });
-      e.reload();
+      reloadWithNotice(e, "Loaded the data from the PC. Reloading…");
     },
     "pcs-use-local": function () {
       const p = pendingConnect;
@@ -1045,8 +1080,7 @@
       }
       if (r.mode === "pulled") {
         paintCard();
-        toast("Connected. Loaded the data from the PC. Reloading…", { icon: "check" });
-        e.reload();
+        reloadWithNotice(e, "Connected. Loaded the data from the PC. Reloading…");
         return r;
       }
       if (r.mode === "pushed") {
@@ -1055,7 +1089,7 @@
         return r;
       }
       paintCard();
-      if (r.applied > 0) { toast("Connected. Loaded new data from the PC. Reloading…", { icon: "check" }); e.reload(); }
+      if (r.applied > 0) reloadWithNotice(e, "Connected. Loaded new data from the PC. Reloading…");
       else toast("Connected to the PC.", { icon: "check" });
       return r;
     });
@@ -1083,14 +1117,21 @@
     if (route === "backup") paintCard();
   });
   Plus.onBoot(function () {
-    try { setTimeout(function () { bootSync(realEnv()); }, 900); } catch (e) { /* noop */ }
+    try {
+      setTimeout(function () {
+        const env = realEnv();
+        bootNotice(env);
+        bootSync(env);
+      }, 900);
+    } catch (e) { /* noop */ }
   });
 
   /* ---------- public API + test hooks ---------- */
   window.RevoraPcSync = {
     onSessionClosed: onSessionClosed,
+    waitingFromPc: waitingFromPc,
     _test: {
-      META_KEY: META_KEY, DEFAULT_URL: DEFAULT_URL, DEFAULT_PORT: DEFAULT_PORT, BOOT_FLAG: BOOT_FLAG, LABELS: LABELS,
+      META_KEY: META_KEY, DEFAULT_URL: DEFAULT_URL, DEFAULT_PORT: DEFAULT_PORT, BOOT_FLAG: BOOT_FLAG, LOADED_FLAG: LOADED_FLAG, LABELS: LABELS,
       keyAllowed: keyAllowed, dataKeys: dataKeys, localMap: localMap, defaultMeta: defaultMeta, sanitizeMeta: sanitizeMeta,
       sanitizeUrl: sanitizeUrl, loadMeta: loadMeta, saveMeta: saveMeta, loadMetaFrom: loadMetaFrom, saveMetaTo: saveMetaTo,
       computeChanges: computeChanges, cleanServerKeys: cleanServerKeys, serverBase: serverBase, countRemoteDiffs: countRemoteDiffs,
@@ -1098,7 +1139,7 @@
       hasMeaningfulData: hasMeaningfulData, planConnect: planConnect, deviceName: deviceName, ensureDeviceId: ensureDeviceId,
       probeServer: probeServer, postSync: postSync, syncConnected: syncConnected, pushAllLocal: pushAllLocal,
       connectToServer: connectToServer, applyAllFromPc: applyAllFromPc, connectMeta: connectMeta,
-      bootSync: bootSync, autoPush: autoPush, onSessionClosed: onSessionClosed, loadFromPc: loadFromPc, connectFlow: connectFlow, realEnv: realEnv,
+      bootSync: bootSync, autoPush: autoPush, onSessionClosed: onSessionClosed, loadFromPc: loadFromPc, bootNotice: bootNotice, waitingFromPc: waitingFromPc, connectFlow: connectFlow, realEnv: realEnv,
       renderCardHTML: renderCardHTML, paintCard: paintCard, defaultUrl: defaultUrl, entriesHTML: entriesHTML,
       ACTIONS: ACTIONS, installTracker: installTracker,
       getPending: function () { return pendingConnect; },

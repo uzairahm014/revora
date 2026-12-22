@@ -1,5 +1,5 @@
 /* Revora service worker: notification clicks, optional push payloads and an offline shell cache. */
-const CACHE = "revora-shell-v4";
+const CACHE = "revora-shell-v5";
 
 self.addEventListener("install", function () {
   self.skipWaiting();

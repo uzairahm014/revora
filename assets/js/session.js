@@ -979,6 +979,21 @@
     "</section>";
   }
 
+  /* PC sync note on the results screen when data from the PC is waiting to load. */
+  function pcWaitNoteHTML() {
+    try {
+      const P = window.RevoraPcSync;
+      const n = P && typeof P.waitingFromPc === "function" ? P.waitingFromPc() : 0;
+      if (!n) return "";
+      return ICON("monitor", 16) + " <span>New data is on the PC. It will load when you close this screen.</span>";
+    } catch (e) { return ""; }
+  }
+  function refreshPcWaitNote() {
+    if (!SESS || SESS.phase !== "results") return;
+    const slot = U.$("#res-pc-note");
+    if (slot) slot.innerHTML = pcWaitNoteHTML();
+  }
+
   function renderResults() {
     const root = U.$("#session-root");
     if (!root || !SESS) return;
@@ -1021,6 +1036,7 @@
               '<div class="res-ring-wrap">' + resultRing(res.accuracy) + '<div class="res-ring-center"><strong>' + res.accuracy + '%</strong><small>' + res.correct + " / " + res.total + " correct</small></div></div>" +
               "<h1>" + esc(copy.title) + "</h1>" +
               '<p class="res-sub">' + esc(copy.sub) + "</p>" +
+              '<p id="res-pc-note" class="res-pc-note" role="status" aria-live="polite">' + pcWaitNoteHTML() + "</p>" +
             "</div>" +
             levelup + badges +
             '<div class="res-stats">' +
@@ -1052,10 +1068,19 @@
     const root = U.$("#session-root");
     if (!root || !SESS) return;
     const meta = SESS.meta;
+    /* These buttons replace the results screen, so close it first: PC sync then starts any waiting load. */
     const again = U.$("[data-res-again]", root);
-    if (again) again.addEventListener("click", function () { const opts = SESS.opts; start(opts); });
+    if (again) again.addEventListener("click", function () {
+      const opts = SESS.opts;
+      close();
+      start(opts);
+    });
     const smart = U.$("[data-res-smart]", root);
-    if (smart) smart.addEventListener("click", function () { start({ mode: "sprint", smart: true, year: meta.year, subject: smartSubject }); });
+    if (smart) smart.addEventListener("click", function () {
+      const opts = { mode: "sprint", smart: true, year: meta.year, subject: smartSubject };
+      close();
+      start(opts);
+    });
     const back = U.$("[data-res-back]", root);
     if (back) back.addEventListener("click", function () {
       const subj = meta.smart ? (meta.subject === "all" ? app().state.learn.subject : meta.subject) : meta.subject;
@@ -1068,9 +1093,15 @@
     U.$$(".rep-practice", root).forEach(function (btn) {
       btn.addEventListener("click", function () {
         const ds = btn.dataset;
-        start({ mode: "sprint", smart: false, year: Number(ds.repYear), subject: ds.repSubject, topicId: ds.repTopic });
+        const opts = { mode: "sprint", smart: false, year: Number(ds.repYear), subject: ds.repSubject, topicId: ds.repTopic };
+        close();
+        start(opts);
       });
     });
+  }
+
+  if (typeof document !== "undefined" && document.addEventListener) {
+    document.addEventListener("revora:pcsync-waiting", refreshPcWaitNote);
   }
 
   window.RevoraSession = {

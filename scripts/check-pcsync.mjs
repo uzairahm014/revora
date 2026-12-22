@@ -163,7 +163,7 @@ eq("parseArgs defaults", parseArgs([]), { lan: false, port: DEFAULT_PORT, dir: p
   /* static files: only the app itself is served */
   let s = await fetch(base + "/");
   let text = await s.text();
-  ok("the app page is served at /", s.status === 200 && /text\/html/.test(s.headers.get("content-type")) && text.includes("<!DOCTYPE html>") && text.includes("pcsync.js?v=1.3.1"));
+  ok("the app page is served at /", s.status === 200 && /text\/html/.test(s.headers.get("content-type")) && text.includes("<!DOCTYPE html>") && text.includes("pcsync.js?v=1.3.2"));
   ok("the served page marks itself as coming from the PC sync server", text.includes('<meta name="revora-sync-server" content="1">') && text.indexOf("revora-sync-server") < text.indexOf("pcsync.js"));
   s = await fetch(base + "/assets/js/pcsync.js");
   ok("app scripts are served", s.status === 200 && (await s.text()).includes("RevoraPcSync"));
@@ -497,11 +497,17 @@ eq("sanitizeUrl rejects a very long address", P.sanitizeUrl("http://x.test/" + "
   P.saveMeta(m);
   html = P.renderCardHTML();
   ok("connected card shows new-data note, error and auto off", html.includes("New data is on the PC. Press Sync now to load it.") && html.includes("The pairing code is wrong.") && !html.includes('id="pcs-auto" checked'));
+  ok("waitingFromPc reports the sections waiting on the PC", P.waitingFromPc() === 2 && window.RevoraPcSync.waitingFromPc() === 2);
 
   P.setPending({ url: "http://127.0.0.1:4174", code: "", info: {}, keys: {}, summary: { device: [{ key: "revora_state_v1", label: "Progress and XP", detail: "99 XP" }], pc: [{ key: "revora_state_v1", label: "Progress and XP", detail: "55 XP" }] } });
   html = P.renderCardHTML();
   ok("choice card shows both summaries and both buttons", html.includes("Which data should we keep?") && html.includes("99 XP") && html.includes("55 XP") && html.includes("Use the PC's data on this device") && html.includes("Replace the PC's data with this device") && html.includes("pcs-cancel"));
   P.setPending(null);
+
+  const offMeta = P.defaultMeta();
+  offMeta.remoteReady = 2;
+  P.saveMeta(offMeta);
+  ok("waitingFromPc is 0 when PC sync is not connected", P.waitingFromPc() === 0);
 
   P.saveMeta(P.defaultMeta());
   P.paintCard();
@@ -519,7 +525,7 @@ function setUA(ua) { try { Object.defineProperty(globalThis, "navigator", { valu
   ok("device name reads Edge on Windows", !uaOk || P.deviceName() === "Edge on Windows", P.deviceName());
   setUA("Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1");
   ok("device name reads Safari on iPhone", !uaOk || P.deviceName() === "Safari on iPhone", P.deviceName());
-  setUA("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Revora/1.3.1 Chrome/136.0.0.0 Electron/36.0.0 Safari/537.36");
+  setUA("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Revora/1.3.2 Chrome/136.0.0.0 Electron/36.0.0 Safari/537.36");
   ok("device name reads the desktop app", !uaOk || P.deviceName() === "Revora desktop app on Windows", P.deviceName());
   const id = P.ensureDeviceId({});
   ok("device id is generated once and kept", /^dev-[a-z0-9]{6,20}$/.test(id) && P.ensureDeviceId({ deviceId: id }) === id && P.ensureDeviceId({ deviceId: "bad id" }) !== "bad id");
@@ -528,10 +534,14 @@ function setUA(ua) { try { Object.defineProperty(globalThis, "navigator", { valu
 /* ---------- quiz or exam close hook ---------- */
 {
   const calls = [];
+  const docEvents = {};
   const sandbox = {
     console,
     performance,
-    document: { body: { classList: { add() {}, remove() {} } } },
+    document: {
+      body: { classList: { add() {}, remove() {} } },
+      addEventListener(type, fn) { (docEvents[type] = docEvents[type] || []).push(fn); }
+    },
     RevoraState: {
       startConfig() {
         return {
@@ -570,6 +580,12 @@ function setUA(ua) { try { Object.defineProperty(globalThis, "navigator", { valu
   let threw2 = false;
   try { sandbox.RevoraSession.close(); } catch (e) { threw2 = true; }
   ok("closing a quiz or exam works when PC sync is not loaded", threw2 === false && sandbox.RevoraSession.isOpen() === false);
+  ok("the results screen listens once for PC sync waiting changes", (docEvents["revora:pcsync-waiting"] || []).length === 1);
+  let threwNote = false;
+  try { (docEvents["revora:pcsync-waiting"] || [function () {}])[0](); } catch (e) { threwNote = true; }
+  ok("the waiting listener does nothing when no results screen is open", threwNote === false);
+  const sessionSrc = fs.readFileSync(sessionFile, "utf8");
+  ok("the results screen has a live waiting-note slot with the close message", /<p id="res-pc-note" class="res-pc-note" role="status" aria-live="polite">/.test(sessionSrc) && sessionSrc.includes("New data is on the PC. It will load when you close this screen.") && (sessionSrc.match(/close\(\);\s*start\(/g) || []).length >= 3);
 }
 
 /* =====================================================================
@@ -697,7 +713,10 @@ function setUA(ua) { try { Object.defineProperty(globalThis, "navigator", { valu
   P.clearAuto();
   let b = await P.bootSync(bootEnv());
   ok("boot sync loads newer data and reloads once", b.ok === true && b.applied === 1 && xpOf(devA) === 260 && bootReloads === 1, { b, bootReloads });
-  ok("boot sync leaves a reload marker", sessionMap.get(P.BOOT_FLAG) === "1");
+  ok("boot sync leaves a reload marker and a load notice for the next page", sessionMap.get(P.BOOT_FLAG) === "1" && sessionMap.get(P.LOADED_FLAG) === "1");
+  toasts.length = 0;
+  ok("after the reload PC sync confirms that new data loaded", P.bootNotice(bootEnv()) === true && toasts.join(" | ").includes("Loaded new data from the PC.") && !sessionMap.has(P.LOADED_FLAG), toasts);
+  ok("the load confirmation is shown only once", P.bootNotice(bootEnv()) === false && toasts.length === 1, toasts);
   b = await P.bootSync(bootEnv());
   ok("after the reload boot sync does not loop", b.ok === true && b.applied === 0 && bootReloads === 1 && !sessionMap.has(P.BOOT_FLAG));
   b = await P.bootSync(bootEnv());
@@ -735,6 +754,7 @@ function setUA(ua) { try { Object.defineProperty(globalThis, "navigator", { valu
   sessionOpenFlag = true;
   P.ACTIONS["pcs-sync"]();
   ok("Sync now during a quiz sends but waits for the quiz to close", await waitFor(() => toasts.length > 0) && toasts.join(" | ").includes("It will load when the quiz or exam closes") && xpOf(devA) === 260 && reloadCount === 0 && P.loadMetaFrom(devA).remoteReady === 1, toasts);
+  ok("waitingFromPc shows the section waiting while the quiz is open", P.waitingFromPc() === 1);
   P.clearAuto();
   const closedEnv = (over) => Object.assign({ s: devA, fetchFn: globalThis.fetch, now: () => clock.t, sessionOpen: () => sessionOpenFlag, reload: () => { reloadCount += 1; } }, over || {});
   sessionOpenFlag = true;
@@ -744,6 +764,9 @@ function setUA(ua) { try { Object.defineProperty(globalThis, "navigator", { valu
   toasts.length = 0;
   closedRes = await P.onSessionClosed(closedEnv());
   ok("closing the quiz loads the new data from the PC and reloads by itself", closedRes.ok === true && closedRes.applied === 1 && xpOf(devA) === 300 && reloadCount === 1 && P.loadMetaFrom(devA).remoteReady === 0 && /Synced with the PC\. Reloading/.test(toasts.join(" | ")), { closedRes, toasts, reloads: reloadCount, xp: xpOf(devA) });
+  ok("the close-load leaves a notice for the reloaded page and nothing waits any more", sessionMap.get(P.LOADED_FLAG) === "1" && P.waitingFromPc() === 0);
+  toasts.length = 0;
+  ok("after the reload PC sync confirms the close-load", P.bootNotice(P.realEnv(closedEnv())) === true && toasts.join(" | ").includes("Loaded new data from the PC.") && !sessionMap.has(P.LOADED_FLAG), toasts);
   P.clearAuto();
   toasts.length = 0;
   P.ACTIONS["pcs-sync"]();
@@ -756,7 +779,7 @@ function setUA(ua) { try { Object.defineProperty(globalThis, "navigator", { valu
   globalThis.localStorage = devA;
   P.clearAuto();
   closedRes = await P.onSessionClosed(closedEnv());
-  ok("closing a quiz sends the quiz result to the PC without a reload", closedRes.ok === true && closedRes.pushed === 1 && closedRes.applied === 0 && xpOf(devA) === 320 && reloadCount === 1 && !closedRes.pendingPush && JSON.parse(srv.getState().keys.revora_state_v1.value).xp === 320, closedRes);
+  ok("closing a quiz sends the quiz result to the PC without a reload", closedRes.ok === true && closedRes.pushed === 1 && closedRes.applied === 0 && xpOf(devA) === 320 && reloadCount === 1 && !closedRes.pendingPush && !sessionMap.has(P.LOADED_FLAG) && JSON.parse(srv.getState().keys.revora_state_v1.value).xp === 320, closedRes);
   P.clearAuto();
 
   /* 13c. with automatic sync off, a Sync now pressed during a quiz still loads when the quiz closes */
