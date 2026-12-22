@@ -486,8 +486,12 @@
     return "dev-" + randomHex(5).slice(0, 10);
   }
 
+  let syncSeq = 0;
+  let metaSeq = 0;
+
   /* Send local changes and get the PC's merged sections. With apply=true, also write the PC's sections to this device. */
   function syncConnected(meta, e, opts) {
+    const seq = ++syncSeq;
     const o = opts || {};
     const apply = !!o.apply;
     const s = e.s;
@@ -505,7 +509,9 @@
       next.deviceId = next.deviceId || device.id;
       let applied = 0;
       let kept = [];
-      if (apply) {
+      /* Never change this device's data if a quiz or exam opened while the PC was answering. */
+      const canApply = apply && !e.sessionOpen();
+      if (canApply) {
         const res = applyRemoteToStore(s, keys, next.changed || {}, local1, { ignoreDirty: !!o.force });
         if (!res.ok) return res;
         applied = res.applied;
@@ -531,7 +537,8 @@
       next.serverStats = statsFor(keys, r.data);
       next.connectedAt = next.connectedAt || now;
       next.remoteReady = countRemoteDiffs(keys, after, next.changed || {});
-      saveMetaTo(s, next);
+      /* A slower, older sync must not overwrite the state saved by a newer one. */
+      if (seq > metaSeq) { metaSeq = seq; saveMetaTo(s, next); }
       return {
         ok: true, meta: next, applied: applied, pushed: sentKeys.length, kept: kept.length, keys: keys,
         remote: next.remoteReady, pendingPush: hasPendingPush(after, next)
@@ -724,7 +731,7 @@
             '<button type="button" class="btn btn-outline" data-action="pcs-disconnect">Disconnect</button>' +
           "</div>" +
           '<label class="pcs-check" for="pcs-auto"><input type="checkbox" id="pcs-auto"' + (auto ? " checked" : "") + "> Sync changes automatically while Revora is open</label>" +
-          '<p class="bk-note">Automatic sync sends your changes to the PC. Data from another device loads when you open Revora or press Sync now, so a quiz in progress is not interrupted. The sync file on this PC is not encrypted.</p>' +
+          '<p class="bk-note">Automatic sync sends your changes to the PC. With automatic sync on, data from another device loads when you open Revora or close a quiz or exam, so a quiz in progress is not interrupted. You can also press Sync now. The sync file on this PC is not encrypted.</p>' +
         "</section>"
       );
     }
@@ -872,6 +879,49 @@
     });
   }
 
+  /* Load newer data from the PC now that no quiz or exam is open. Reload once if anything changed. */
+  let loadInFlight = null;
+  function loadFromPc(e) {
+    if (loadInFlight) return loadInFlight;
+    if (e.sessionOpen()) return Promise.resolve({ skipped: true, busy: true });
+    const meta = loadMetaFrom(e.s);
+    if (!meta.connectedAt || !meta.url) return Promise.resolve({ skipped: true });
+    loadInFlight = syncConnected(meta, e, { apply: true }).then(function (r) {
+      loadInFlight = null;
+      if (!r.ok) {
+        const m = loadMetaFrom(e.s);
+        m.lastError = r.error || "Could not reach the PC sync server.";
+        if (r.kind === "code") m.connectedAt = 0;
+        saveMetaTo(e.s, m);
+        paintCard();
+        return r;
+      }
+      paintCard();
+      if (r.applied > 0) {
+        toast("Synced with the PC. Reloading…", { icon: "check" });
+        e.reload();
+        return r;
+      }
+      if (r.pendingPush) scheduleAuto(700);
+      return r;
+    }, function (err) {
+      loadInFlight = null;
+      throw err;
+    });
+    return loadInFlight;
+  }
+
+  /* Called when a quiz or exam closes: load data from the PC that had to wait while it was open. */
+  function onSessionClosed(over) {
+    const e = realEnv(over);
+    if (e.sessionOpen()) return Promise.resolve({ skipped: true, busy: true });
+    const meta = loadMetaFrom(e.s);
+    if (!meta.connectedAt || !meta.url) return Promise.resolve({ skipped: true });
+    /* With automatic sync off, only finish a load that Sync now asked for during the quiz. */
+    if (!meta.auto && !(meta.remoteReady > 0)) return Promise.resolve({ skipped: true });
+    return loadFromPc(e);
+  }
+
   function readInput(id) {
     try {
       const el = typeof document !== "undefined" ? document.getElementById(id) : null;
@@ -906,8 +956,16 @@
           return;
         }
         paintCard();
-        if (r.remote > 0) toast("New data is on the PC. Press Sync now again after the quiz to load it.", { icon: "info" });
-        else if (r.pendingPush) toast("Sent your changes to the PC.", { icon: "check" });
+        if (r.remote > 0) {
+          if (e.sessionOpen()) {
+            toast("New data is on the PC. It will load when the quiz or exam closes.", { icon: "info" });
+            return;
+          }
+          /* The quiz closed while this sync was running: load the waiting data unless the close-load already did. */
+          const m = loadMetaFrom(e.s);
+          if (loadInFlight || m.remoteReady > 0 || hasPendingPush(localMap(e.s), m)) { loadFromPc(e); return; }
+        }
+        if (r.pendingPush) toast("Sent your changes to the PC.", { icon: "check" });
         else toast("Everything is up to date.", { icon: "check" });
       });
     },
@@ -1030,6 +1088,7 @@
 
   /* ---------- public API + test hooks ---------- */
   window.RevoraPcSync = {
+    onSessionClosed: onSessionClosed,
     _test: {
       META_KEY: META_KEY, DEFAULT_URL: DEFAULT_URL, DEFAULT_PORT: DEFAULT_PORT, BOOT_FLAG: BOOT_FLAG, LABELS: LABELS,
       keyAllowed: keyAllowed, dataKeys: dataKeys, localMap: localMap, defaultMeta: defaultMeta, sanitizeMeta: sanitizeMeta,
@@ -1039,7 +1098,7 @@
       hasMeaningfulData: hasMeaningfulData, planConnect: planConnect, deviceName: deviceName, ensureDeviceId: ensureDeviceId,
       probeServer: probeServer, postSync: postSync, syncConnected: syncConnected, pushAllLocal: pushAllLocal,
       connectToServer: connectToServer, applyAllFromPc: applyAllFromPc, connectMeta: connectMeta,
-      bootSync: bootSync, autoPush: autoPush, connectFlow: connectFlow, realEnv: realEnv,
+      bootSync: bootSync, autoPush: autoPush, onSessionClosed: onSessionClosed, loadFromPc: loadFromPc, connectFlow: connectFlow, realEnv: realEnv,
       renderCardHTML: renderCardHTML, paintCard: paintCard, defaultUrl: defaultUrl, entriesHTML: entriesHTML,
       ACTIONS: ACTIONS, installTracker: installTracker,
       getPending: function () { return pendingConnect; },

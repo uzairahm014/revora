@@ -163,7 +163,7 @@ eq("parseArgs defaults", parseArgs([]), { lan: false, port: DEFAULT_PORT, dir: p
   /* static files: only the app itself is served */
   let s = await fetch(base + "/");
   let text = await s.text();
-  ok("the app page is served at /", s.status === 200 && /text\/html/.test(s.headers.get("content-type")) && text.includes("<!DOCTYPE html>") && text.includes("pcsync.js?v=1.3.0"));
+  ok("the app page is served at /", s.status === 200 && /text\/html/.test(s.headers.get("content-type")) && text.includes("<!DOCTYPE html>") && text.includes("pcsync.js?v=1.3.1"));
   ok("the served page marks itself as coming from the PC sync server", text.includes('<meta name="revora-sync-server" content="1">') && text.indexOf("revora-sync-server") < text.indexOf("pcsync.js"));
   s = await fetch(base + "/assets/js/pcsync.js");
   ok("app scripts are served", s.status === 200 && (await s.text()).includes("RevoraPcSync"));
@@ -519,10 +519,57 @@ function setUA(ua) { try { Object.defineProperty(globalThis, "navigator", { valu
   ok("device name reads Edge on Windows", !uaOk || P.deviceName() === "Edge on Windows", P.deviceName());
   setUA("Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1");
   ok("device name reads Safari on iPhone", !uaOk || P.deviceName() === "Safari on iPhone", P.deviceName());
-  setUA("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Revora/1.3.0 Chrome/136.0.0.0 Electron/36.0.0 Safari/537.36");
+  setUA("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Revora/1.3.1 Chrome/136.0.0.0 Electron/36.0.0 Safari/537.36");
   ok("device name reads the desktop app", !uaOk || P.deviceName() === "Revora desktop app on Windows", P.deviceName());
   const id = P.ensureDeviceId({});
   ok("device id is generated once and kept", /^dev-[a-z0-9]{6,20}$/.test(id) && P.ensureDeviceId({ deviceId: id }) === id && P.ensureDeviceId({ deviceId: "bad id" }) !== "bad id");
+}
+
+/* ---------- quiz or exam close hook ---------- */
+{
+  const calls = [];
+  const sandbox = {
+    console,
+    performance,
+    document: { body: { classList: { add() {}, remove() {} } } },
+    RevoraState: {
+      startConfig() {
+        return {
+          mode: { id: "sprint", label: "Sprint", icon: "bolt", hints: 0, lives: 0, bossHp: 0, seconds: 0 },
+          meta: { name: "Test topic", subjectName: "Maths", year: 7, theme: "lime" },
+          questions: [{ id: "q1" }]
+        };
+      }
+    },
+    RevoraUI: {
+      icon: () => "", esc: (v) => String(v == null ? "" : v), fmt: (v) => String(v),
+      plural: (n, one, many) => (n === 1 ? one : many), clock: () => "0:00",
+      $: () => null, $$: () => [], lockScroll() {}, isModalOpen: () => false,
+      sound() {}, vibrate() {}, toast() {}, confetti() {}
+    },
+    RevoraApp: { state: {}, refresh() {}, onSessionFinished() {} },
+    RevoraPcSync: { onSessionClosed() { calls.push("closed"); } }
+  };
+  sandbox.window = sandbox;
+  vm.createContext(sandbox);
+  const sessionFile = path.join(jsDir, "session.js");
+  vm.runInContext(fs.readFileSync(sessionFile, "utf8"), sandbox, { filename: sessionFile });
+  sandbox.RevoraSession.start({ mode: "sprint", year: 7, subject: "maths" });
+  const opened = sandbox.RevoraSession.isOpen();
+  sandbox.RevoraSession.close();
+  ok("closing a quiz or exam tells PC sync that the session closed", opened === true && sandbox.RevoraSession.isOpen() === false && calls.length === 1, calls);
+  sandbox.RevoraSession.close();
+  ok("closing again when no quiz is open does not tell PC sync", calls.length === 1, calls);
+  sandbox.RevoraPcSync = { onSessionClosed() { throw new Error("boom"); } };
+  sandbox.RevoraSession.start({ mode: "sprint", year: 7, subject: "maths" });
+  let threw = false;
+  try { sandbox.RevoraSession.close(); } catch (e) { threw = true; }
+  ok("a PC sync error never stops a quiz or exam from closing", threw === false && sandbox.RevoraSession.isOpen() === false);
+  sandbox.RevoraPcSync = null;
+  sandbox.RevoraSession.start({ mode: "sprint", year: 7, subject: "maths" });
+  let threw2 = false;
+  try { sandbox.RevoraSession.close(); } catch (e) { threw2 = true; }
+  ok("closing a quiz or exam works when PC sync is not loaded", threw2 === false && sandbox.RevoraSession.isOpen() === false);
 }
 
 /* =====================================================================
@@ -682,27 +729,73 @@ function setUA(ua) { try { Object.defineProperty(globalThis, "navigator", { valu
   mA.auto = true;
   P.saveMetaTo(devA, mA);
 
-  /* 13. Sync now button: blocked by a quiz, then loads after the quiz */
+  /* 13. Sync now button during a quiz, then closing the quiz loads the new data by itself */
   globalThis.localStorage = devA;
   toasts.length = 0;
   sessionOpenFlag = true;
   P.ACTIONS["pcs-sync"]();
-  ok("Sync now during a quiz sends but waits to load until Sync now is pressed again", await waitFor(() => toasts.length > 0) && toasts.join(" | ").includes("Press Sync now again after the quiz") && xpOf(devA) === 260 && reloadCount === 0, toasts);
+  ok("Sync now during a quiz sends but waits for the quiz to close", await waitFor(() => toasts.length > 0) && toasts.join(" | ").includes("It will load when the quiz or exam closes") && xpOf(devA) === 260 && reloadCount === 0 && P.loadMetaFrom(devA).remoteReady === 1, toasts);
   P.clearAuto();
+  const closedEnv = (over) => Object.assign({ s: devA, fetchFn: globalThis.fetch, now: () => clock.t, sessionOpen: () => sessionOpenFlag, reload: () => { reloadCount += 1; } }, over || {});
+  sessionOpenFlag = true;
+  let closedRes = await P.onSessionClosed(closedEnv());
+  ok("closing a quiz does not load while another quiz or exam is still open", closedRes.skipped === true && closedRes.busy === true && xpOf(devA) === 260 && reloadCount === 0, closedRes);
   sessionOpenFlag = false;
   toasts.length = 0;
-  P.ACTIONS["pcs-sync"]();
-  ok("Sync now loads the new data and reloads", await waitFor(() => reloadCount === 1) && /Synced with the PC\. Reloading/.test(toasts.join(" | ")) && xpOf(devA) === 300, { toasts, reloads: reloadCount, xp: xpOf(devA) });
+  closedRes = await P.onSessionClosed(closedEnv());
+  ok("closing the quiz loads the new data from the PC and reloads by itself", closedRes.ok === true && closedRes.applied === 1 && xpOf(devA) === 300 && reloadCount === 1 && P.loadMetaFrom(devA).remoteReady === 0 && /Synced with the PC\. Reloading/.test(toasts.join(" | ")), { closedRes, toasts, reloads: reloadCount, xp: xpOf(devA) });
   P.clearAuto();
   toasts.length = 0;
   P.ACTIONS["pcs-sync"]();
   ok("Sync now with nothing new says it is up to date", await waitFor(() => toasts.length > 0) && /Everything is up to date/.test(toasts.join(" | ")) && reloadCount === 1, toasts);
   P.clearAuto();
 
+  /* 13b. closing a quiz sends a new quiz result to the PC without a reload when nothing new waits */
+  clock.t += 1000;
+  edit(devA, "revora_state_v1", JSON.stringify({ version: 1, xp: 320, sessions: [{ id: "s2" }], topics: {} }));
+  globalThis.localStorage = devA;
+  P.clearAuto();
+  closedRes = await P.onSessionClosed(closedEnv());
+  ok("closing a quiz sends the quiz result to the PC without a reload", closedRes.ok === true && closedRes.pushed === 1 && closedRes.applied === 0 && xpOf(devA) === 320 && reloadCount === 1 && !closedRes.pendingPush && JSON.parse(srv.getState().keys.revora_state_v1.value).xp === 320, closedRes);
+  P.clearAuto();
+
+  /* 13c. with automatic sync off, a Sync now pressed during a quiz still loads when the quiz closes */
+  clock.t += 1000;
+  edit(devB, "revora_state_v1", JSON.stringify({ version: 1, xp: 330, sessions: [], topics: {} }));
+  P.clearAuto();
+  await P.syncConnected(P.loadMetaFrom(devB), envB(), { apply: false });
+  P.clearAuto();
+  globalThis.localStorage = devA;
+  mA = P.loadMetaFrom(devA);
+  mA.auto = false;
+  P.saveMetaTo(devA, mA);
+  sessionOpenFlag = true;
+  toasts.length = 0;
+  P.ACTIONS["pcs-sync"]();
+  ok("auto off: Sync now during a quiz waits for the quiz to close", await waitFor(() => toasts.length > 0) && toasts.join(" | ").includes("It will load when the quiz or exam closes") && xpOf(devA) === 320 && reloadCount === 1 && P.loadMetaFrom(devA).remoteReady === 1, toasts);
+  P.clearAuto();
+  sessionOpenFlag = false;
+  toasts.length = 0;
+  closedRes = await P.onSessionClosed(closedEnv());
+  ok("auto off: closing the quiz loads the data that Sync now asked for", closedRes.ok === true && closedRes.applied === 1 && xpOf(devA) === 330 && reloadCount === 2 && P.loadMetaFrom(devA).remoteReady === 0, { closedRes, toasts, reloads: reloadCount, xp: xpOf(devA) });
+  P.clearAuto();
+  closedRes = await P.onSessionClosed(closedEnv());
+  ok("auto off: closing a quiz with nothing waiting does not sync", closedRes.skipped === true && xpOf(devA) === 330 && reloadCount === 2, closedRes);
+  mA = P.loadMetaFrom(devA);
+  mA.auto = true;
+  P.saveMetaTo(devA, mA);
+
+  /* 13d. closing a quiz does nothing when PC sync is not connected */
+  const devZ = newDevice();
+  P.saveMetaTo(devZ, Object.assign(P.defaultMeta(), { auto: true }));
+  closedRes = await P.onSessionClosed({ s: devZ, fetchFn: globalThis.fetch, now: () => clock.t, sessionOpen: () => false, reload: () => { reloadCount += 1; } });
+  ok("closing a quiz does nothing when PC sync is not connected", closedRes.skipped === true && reloadCount === 2, closedRes);
+  globalThis.localStorage = devA;
+
   /* 14. disconnect action */
   P.ACTIONS["pcs-disconnect"]();
   mA = P.loadMetaFrom(devA);
-  ok("disconnect clears the connection but keeps the data", mA.connectedAt === 0 && mA.remoteReady === 0 && xpOf(devA) === 300 && Object.keys(mA.base).length > 0);
+  ok("disconnect clears the connection but keeps the data", mA.connectedAt === 0 && mA.remoteReady === 0 && xpOf(devA) === 330 && Object.keys(mA.base).length > 0);
   ok("disconnect action is registered", ["pcs-connect", "pcs-sync", "pcs-disconnect", "pcs-cancel", "pcs-use-pc", "pcs-use-local"].every((k) => typeof P.ACTIONS[k] === "function") && reg.actions["pcs-connect"] === P.ACTIONS["pcs-connect"]);
   toasts.length = 0;
   await P.connectToServer(srv.url, "", envA());
@@ -819,6 +912,78 @@ function setUA(ua) { try { Object.defineProperty(globalThis, "navigator", { valu
   const offline = await P.autoPush(P.realEnv({ s: devT, fetchFn: () => Promise.reject(new Error("down")), now: () => clock3.t, sessionOpen: () => false }), 0);
   ok("auto sync offline keeps data and reports the error", offline.ok === false && offline.kind === "offline" && P.loadMetaFrom(devT).connectedAt > 0 && /Cannot reach/.test(P.loadMetaFrom(devT).lastError) && xpOf(devT) === 33);
   P.clearAuto();
+
+  /* 19. closing a quiz while Sync now is still in flight loads the new data once */
+  {
+    const raceClock = { t: 1800000300000 };
+    P.setClock(() => raceClock.t);
+    const raceDir = path.join(tmpBase, "int6");
+    const raceSrv = await createSyncServer({ root, dir: raceDir, port: 0, quiet: true, now: () => raceClock.t });
+    const devX = newDevice();
+    seedState(devX, 10);
+    const devY = newDevice();
+    seedState(devY, 0);
+    const envX = () => P.realEnv({ s: devX, fetchFn: globalThis.fetch, now: () => raceClock.t, sessionOpen: () => false });
+    const envY = () => P.realEnv({ s: devY, fetchFn: globalThis.fetch, now: () => raceClock.t, sessionOpen: () => false });
+    const pushX = await P.connectToServer(raceSrv.url, "", envX());
+    const pullY = await P.connectToServer(raceSrv.url, "", envY());
+    ok("race setup: one device pushed and a fresh device pulled its data", pushX.ok === true && pushX.mode === "pushed" && pullY.ok === true && pullY.mode === "pulled" && xpOf(devY) === 10, { pushX, pullY });
+    P.clearAuto();
+    raceClock.t += 1000;
+    edit(devY, "revora_state_v1", JSON.stringify({ version: 1, xp: 77, sessions: [], topics: {} }));
+    P.clearAuto();
+    globalThis.localStorage = devY;
+    await P.syncConnected(P.loadMetaFrom(devY), envY(), { apply: false });
+    P.clearAuto();
+    globalThis.localStorage = devX;
+    const realFetch = globalThis.fetch;
+    let syncPosts = 0;
+    let raceReloads = 0;
+    globalThis.fetch = function (url, init) {
+      syncPosts += 1;
+      const n = syncPosts;
+      return sleep(n === 1 ? 150 : 15).then(function () { return realFetch(url, init); });
+    };
+    try {
+      toasts.length = 0;
+      sessionOpenFlag = true;
+      P.ACTIONS["pcs-sync"]();
+      await sleep(10);
+      sessionOpenFlag = false;
+      const closed = await P.onSessionClosed({ s: devX, now: () => raceClock.t, sessionOpen: () => sessionOpenFlag, reload: () => { raceReloads += 1; } });
+      await sleep(280);
+      ok("closing a quiz while Sync now is in flight loads the new data once and reloads once", closed.ok === true && closed.applied === 1 && xpOf(devX) === 77 && raceReloads === 1 && syncPosts === 2 && P.loadMetaFrom(devX).remoteReady === 0 && !P.hasPendingPush(P.localMap(devX), P.loadMetaFrom(devX)), { closed, raceReloads, syncPosts, xp: xpOf(devX), toasts });
+      ok("the late Sync now reply does not overwrite the newer sync state", P.loadMetaFrom(devX).base.revora_state_v1 === devX.getItem("revora_state_v1"), { base: P.loadMetaFrom(devX).base.revora_state_v1, local: devX.getItem("revora_state_v1") });
+      P.clearAuto();
+
+      /* 20. a new quiz that starts while a load is in flight is never interrupted */
+      raceClock.t += 1000;
+      edit(devY, "revora_state_v1", JSON.stringify({ version: 1, xp: 88, sessions: [], topics: {} }));
+      P.clearAuto();
+      globalThis.localStorage = devY;
+      await P.syncConnected(P.loadMetaFrom(devY), envY(), { apply: false });
+      P.clearAuto();
+      globalThis.localStorage = devX;
+      globalThis.fetch = function (url, init) {
+        return sleep(60).then(function () { return realFetch(url, init); });
+      };
+      sessionOpenFlag = false;
+      const guardPromise = P.onSessionClosed({ s: devX, now: () => raceClock.t, sessionOpen: () => sessionOpenFlag, reload: () => { raceReloads += 1; } });
+      await sleep(10);
+      sessionOpenFlag = true;
+      const guarded = await guardPromise;
+      ok("a load that finishes after a new quiz starts does not change data or reload", guarded.ok === true && guarded.applied === 0 && xpOf(devX) === 77 && raceReloads === 1 && P.loadMetaFrom(devX).remoteReady === 1, { guarded, xp: xpOf(devX), reloads: raceReloads });
+      P.clearAuto();
+      sessionOpenFlag = false;
+      toasts.length = 0;
+      const guardedClose = await P.onSessionClosed({ s: devX, now: () => raceClock.t, sessionOpen: () => sessionOpenFlag, reload: () => { raceReloads += 1; } });
+      ok("when that new quiz closes, the waiting data loads and reloads", guardedClose.ok === true && guardedClose.applied === 1 && xpOf(devX) === 88 && raceReloads === 2 && P.loadMetaFrom(devX).remoteReady === 0, { guardedClose, xp: xpOf(devX), reloads: raceReloads });
+      P.clearAuto();
+    } finally {
+      globalThis.fetch = realFetch;
+    }
+    await raceSrv.close();
+  }
   P.setClock(null);
 }
 

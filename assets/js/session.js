@@ -98,12 +98,22 @@
   }
 
   function close() {
+    const wasOpen = !!SESS;
     destroyTimers();
     SESS = null;
     const root = U.$("#session-root");
     if (root) { root.innerHTML = ""; root.classList.remove("is-open"); }
     document.body.classList.remove("session-open");
     if (!U.isModalOpen()) U.lockScroll(false);
+    if (wasOpen) notifySessionClosed();
+  }
+
+  /* Tell PC sync that the quiz or exam overlay is closed, so it can load data that waited. */
+  function notifySessionClosed() {
+    try {
+      const P = window.RevoraPcSync;
+      if (P && typeof P.onSessionClosed === "function") P.onSessionClosed();
+    } catch (e) { /* PC sync must never stop a quiz or exam from closing */ }
   }
 
   function isOpen() { return !!SESS; }
