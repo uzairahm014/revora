@@ -1,0 +1,60 @@
+/* Revora PC sync styles (all classes use the pcs- prefix; the card reuses bk-card from backup.css). */
+
+#bk-pcsync:empty { display: none; }
+.pcs-card { margin-top: 16px; }
+.pcs-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+.pcs-head > div { min-width: 0; }
+.pcs-pill {
+  display: inline-flex; align-items: center; padding: 5px 11px; border-radius: 99px; white-space: nowrap;
+  font-size: 11px; font-weight: 700; letter-spacing: 0.01em;
+  background: var(--bg); color: var(--muted); border: 1px solid var(--line);
+}
+.pcs-pill.is-on { background: var(--lime); color: var(--ink); border-color: transparent; }
+
+/* ---------- connected: stats ---------- */
+.pcs-stats { list-style: none; margin: 2px 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.pcs-stats li {
+  background: var(--bg); border: 1px solid var(--line); border-radius: 12px;
+  padding: 9px 12px; display: flex; flex-direction: column; gap: 2px; min-width: 0;
+}
+.pcs-stats small { font-size: 11px; font-weight: 600; color: var(--muted); }
+.pcs-stats strong { font-size: 13.5px; font-weight: 700; color: var(--ink); overflow-wrap: anywhere; }
+
+.bk-card > .pcs-status {
+  font-size: 12.5px; font-weight: 600; line-height: 1.5; color: var(--ink);
+  background: var(--bg); border: 1px solid var(--line); border-radius: 12px; padding: 8px 11px;
+}
+.bk-card > .pcs-status.is-error { color: var(--red, #c0392b); border-color: rgba(214, 69, 69, 0.4); }
+
+/* ---------- connect form ---------- */
+.pcs-steps { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; font-size: 13px; line-height: 1.55; color: var(--muted); }
+.pcs-steps code, .pcs-card code {
+  font-family: ui-monospace, "Cascadia Mono", Consolas, "Courier New", monospace; font-size: 12px;
+  background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 1px 5px; color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.pcs-form { display: flex; flex-direction: column; gap: 6px; }
+.pcs-form label { font-size: 12.5px; font-weight: 700; color: var(--ink); line-height: 1.4; }
+.pcs-form label span { font-weight: 500; color: var(--muted); }
+.pcs-input {
+  width: 100%; font: inherit; font-size: 14px; padding: 10px 12px; border-radius: 12px;
+  border: 1px solid var(--line); background: var(--bg); color: var(--ink);
+}
+.pcs-input:focus-visible { outline: 2px solid var(--lime-deep); outline-offset: 1px; }
+.pcs-check { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; color: var(--ink); line-height: 1.4; }
+.pcs-check input { width: 16px; height: 16px; accent-color: var(--lime-deep); flex-shrink: 0; }
+
+/* ---------- first-connect choice ---------- */
+.pcs-compare { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.pcs-compare-col { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.pcs-compare-col h3 { font-family: var(--font-display); font-size: 15px; font-weight: 800; letter-spacing: -0.01em; line-height: 1.25; overflow-wrap: anywhere; }
+.pcs-list li { background: var(--bg); }
+
+/* ---------- responsive ---------- */
+@media (max-width: 720px) {
+  .pcs-stats { grid-template-columns: minmax(0, 1fr); }
+  .pcs-compare { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 620px) {
+  .pcs-card .bk-actions .btn { flex: 1 1 100%; justify-content: center; }
+}

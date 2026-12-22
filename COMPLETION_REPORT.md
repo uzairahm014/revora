@@ -1,12 +1,14 @@
-# Revora — Completion Report (v1.2.0)
+# Revora — Completion Report (v1.3.0)
 
-Date: 21 December 2026
+Date: 22 December 2026
 
-This report says what is built, what is checked, and what is **not** built. Revora is honest about its limits: it is a complete, working, local-first revision product with no backend. The parts of the full vision that need accounts, a server, paid services or staff (AI tutor, payments, portals, community, analytics) are not built. A service recommendation and costs for accounts and cloud sync are in section 4; no service has been signed up for.
+This report says what is built, what is checked, and what is **not** built. Revora is honest about its limits: it is a complete, working, local-first revision product with no cloud backend. The parts of the full vision that need accounts, a cloud server, paid services or staff (AI tutor, payments, portals, community, analytics) are not built.
+
+**v1.3.0 adds PC sync** at the owner's request: Revora data is kept in a folder on the owner's own PC, and the devices on the same Wi-Fi sync from it. No third-party service was signed up for — the owner declined the Supabase account for student accounts and cloud sync, so real student accounts and cloud sync remain **not built** (see section 3).
 
 ---
 
-## 1. What was built in v1.1.0, v1.1.1 and v1.2.0
+## 1. What was built in v1.1.0, v1.1.1, v1.2.0 and v1.3.0
 
 All original Revora v1.0.2 features stay in place and still work: the 8,134-question bank (176 topics, 7 subjects, Years 7–11), Sprint, Blitz, Boss Battle, Exam Paper, Smart Practice, hints, marking, mastery, XP, levels, points, daily goal, day streak, daily quests, badges, sample league, preview rewards and Settings.
 
@@ -38,6 +40,17 @@ All original Revora v1.0.2 features stay in place and still work: the 8,134-ques
   - This is manual transfer with a file, not live sync. Real accounts and automatic cloud sync are still not built (see section 3).
 - Version bumped to **1.2.0** for web, desktop wrapper and iOS wrapper; `npm run check:all` now includes `check-guides.mjs` and `check-backup.mjs`.
 
+**v1.3.0 adds PC sync** (an alternative to cloud accounts: the owner declined the Supabase sign-up and asked to sync to this PC's storage instead):
+
+- **Sync server** (`scripts/sync-server.mjs`, `npm run sync`): a zero-dependency Node server that keeps Revora data in `sync-data/revora-sync.json` on the PC. Data from this PC only is served at `http://127.0.0.1:4174` with no code. `npm run sync -- --lan` lets other devices on the same Wi-Fi connect; it then requires a 6-digit pairing code (new each start, shown in the window) and locks out an address for 5 minutes after 20 wrong codes. It serves the web app itself too, so a phone or tablet can open the printed address and use Revora from there. Writes are atomic (temp file then rename); a corrupt sync file is set aside instead of crashing. Client clocks far in the future are clamped to five minutes ahead so one wrong clock cannot block later changes. The server only answers Revora's own pages (the app on this PC, the page it serves itself and the hosted site); other websites get 403, and server info does not reveal the file path. Options: `--lan`, `--port`, `--dir`, `--code`, `--help`.
+- **PC sync card** (`assets/js/pcsync.js`, on the Backup & sync page above the cloud card): Connect, Sync now, Disconnect, an "automatic sync" switch, last sync time, sections and bytes on the PC, and the device count.
+  - **First connect:** if only one side has Revora data, that copy is used. If both the device and the PC have data, the card shows a plain summary of each and asks which copy to keep (the other copy is replaced; a rollback snapshot is restored if applying fails part-way).
+  - **After that:** each section's newest change wins (with a fixed device tie-break), deletions are passed on as markers so a deleted section does not come back from another device, and another device's changes load on the next app open or **Sync now** — never in the middle of a quiz.
+  - **Automatic sync** sends this device's changes to the PC a few seconds after they are made (push only, one request in flight at a time). Both the Backup page and the Study hub card say clearly that the connection is local and not encrypted.
+  - A failed address change keeps the working connection; a wrong pairing code or an offline PC shows a plain message and keeps the local data.
+  - Connection state is stored in `revora_pcsync_meta`, which is not part of backups and is not synced.
+- Version bumped to **1.3.0** for web, desktop wrapper and iOS wrapper; service worker shell cache renamed `revora-shell-v3`; `sync-data/` is gitignored and left out of the source zip; `npm run check:all` now includes `check-pcsync.mjs`.
+
 ### New student features (all working and saved on the device)
 
 | Area | Route | What works |
@@ -52,6 +65,7 @@ All original Revora v1.0.2 features stay in place and still work: the 8,134-ques
 | Teacher Hub (v1.1.1) | `#/teach` | 8 tabs: worksheet maker, lesson planner, class tools, class timer, rubric maker, markbook, question explorer and 12 printables — see above |
 | Revision Guides (v1.2.0) | `#/guides` | 176 topic guides with key facts (2,647), a 6-question quick check with show/hide answers and explanations, shuffle, mastery, practice buttons (Sprint, Boss, Exam Paper, Smart Practice), printable revision sheet with answer key, and a 2,632-term glossary with search, subject filter and open-guide links |
 | Backup & sync (v1.2.0) | `#/backup` | Lists saved data with counts and size; download a JSON backup of all Revora keys; copy backup text; restore with validation, summary and confirm; last backup and restore times; honest "not connected" cloud sync card |
+| PC sync (v1.3.0) | `#/backup` → PC sync card | Connect to the PC sync server (`npm run sync`), first-connect choice when both sides have data, Sync now, auto push a few seconds after a change, Disconnect (keeps local data), last sync time, sections/bytes on the PC and device count; pairing code for other devices with `--lan` |
 | Session extras | — | Extra-time factor in Boss and Exam Paper timers (exam shows 18:45 with +25%); **Read aloud** button on every question; **Speak your answer** mic button on practice typed answers; **mock exam report** after an Exam Paper (marks, time used, topic breakdown, unanswered questions, weakest topic to revise first, next mock suggestion, one-click Sprint on the weakest topic) |
 
 ### Platform and packaging
@@ -73,7 +87,9 @@ All original Revora v1.0.2 features stay in place and still work: the 8,134-ques
 ## 2. What was checked
 
 - `node --check` on every JavaScript file (web, service worker, desktop, module checks): pass.
-- `npm run check:all` (`scripts/validate-bank.mjs`, `check-scoring.mjs`, `check-access.mjs`, `check-flashcards.mjs`, `check-plan.mjs`, `check-toolkit.mjs`, `check-advanced.mjs`, `check-teach.mjs`, `check-guides.mjs`, `check-backup.mjs`): all pass — 8,134 questions, 176 topics, 7 subjects; 68 accessibility checks, 75 flashcard checks, 162 timetable checks, 184 toolkit checks, 156 Advanced Learning checks, 226 Teacher Hub checks, 101 Revision Guides checks, 92 Backup & sync checks, all scoring rules.
+- `npm run check:all` (`scripts/validate-bank.mjs`, `check-scoring.mjs`, `check-access.mjs`, `check-flashcards.mjs`, `check-plan.mjs`, `check-toolkit.mjs`, `check-advanced.mjs`, `check-teach.mjs`, `check-guides.mjs`, `check-backup.mjs`, `check-pcsync.mjs`): all pass — 8,134 questions, 176 topics, 7 subjects; 68 accessibility checks, 75 flashcard checks, 162 timetable checks, 184 toolkit checks, 156 Advanced Learning checks, 226 Teacher Hub checks, 101 Revision Guides checks, 92 Backup & sync checks, 243 PC sync checks, all scoring rules.
+- PC sync checks (`check-pcsync.mjs`, 243 checks): server unit tests (merge, newest wins, tombstones, tie-break, far-future timestamp clamp to 5 minutes, store load/save, corrupt file, allowed keys, body limits, pairing code compare, CLI arguments); real HTTP tests (info without the file path, sync, preflight and requests only for allowed origins with 403 for other websites, static files, blocked paths such as `../` and `sync-data`, 413 over 6 MB, the pairing-code gate with `requireCode` including the 429 lockout after 20 wrong codes, persistence across a restart); client unit tests (change tracker, including no sync settings on a device that never used PC sync, first-connect plan, rollback on a failed apply, card rendering for not connected / connected / choice / error states, settings-save failure warning); and client-to-server flows through a fake browser storage (push, pull, conflict, newest-wins, tombstones, reconnect, offline, boot sync, wrong code, first-connect choice). The pairing-code gate is tested on loopback with `requireCode`; binding a non-loopback interface and the LAN code gate were checked once by hand with direct requests on a LAN address, not from a second device.
+- PC sync browser checks (headless Chrome 390 px and 1280 px against the real sync server): the Backup page shows the PC sync card above the cloud card with its CSS and JS; Connect from the app on the PC (no code) saves data to the sync file; Sync now pulls newer data and reloads; auto sync sends a change after the delay; a second device saves to the same file (Devices 2); a fresh device that opens the PC sync address has that address prefilled, loads the PC's data on Connect and shows Connected; both copies open the choice card when both have data; reload keeps the connection and the synced progress; Disconnect stops syncing but keeps the data on the device; zero console errors; no horizontal overflow at 390 px on the connect, connected and choice cards.
 - Revision Guides browser testing (local server, 1280 px and 390 px wide): initial guide (Number sense & place value, 13 facts, 6 questions, answers hidden), year/subject/topic pickers, quick check shuffle changes the questions and hides answers again, show/hide answers, print preview with sheet facts/questions/answer key and the print dialog called once, all four practice buttons pass the correct session options, glossary search “photosynthesis” (10 of 10 matches, focus kept), subject filter empty state, clear search, “fraction” in Maths (19 matches), Open guide jumps to the right topic, home Study hub tiles (8), mobile More sheet opens, navigates and closes, zero console errors, no horizontal overflow at 390 px on both tabs and the open print preview.
 - Backup & sync browser testing: page lists 8 saved sections and size; Download builds `revora-backup-2026-12-21.json` with 8 valid sections and records the last backup time; invalid file shows an error message and opens no confirm dialog; valid file opens the confirm dialog with a plain summary; confirming restores the earlier progress and guide selection, updates the last restore time, reloads the page and leaves zero console errors; no horizontal overflow at 390 px. Node checks also cover a failed restore that rolls back to the old data, the restore confirm flow through the file picker, the iPhone share bridge, and the copy fallback.
 - Backups and the same data can be verified by eye: the restored state showed the backup's guide (Maths · Year 9 · Indices, surds & standard form) and cleared a name changed after the backup.
@@ -85,7 +101,7 @@ All original Revora v1.0.2 features stay in place and still work: the 8,134-ques
 - Release verification for **v1.1.1** (commit `50067d3`): both GitHub Actions runs succeeded (desktop: Windows EXE, macOS DMG, publish; iPhone: IPA, publish). Assets downloaded and checked: `Revora-Setup.exe` (PE32 NSIS installer, 122,222,366 bytes), `Revora.dmg` (Apple DMG v4 with `koly` trailer, 224,242,777 bytes) and `Revora.ipa` (IPA zip, 850,028 bytes, `Payload/Revora.app/Web/index.html` with `?v=1.1.1`, `Web/assets/js/teach.js` with the timer/plan fixes, `Info.plist`). Both desktop archives were unpacked and the bundled `app.asar` was checked: 54 files including `teach.js` with the timer and plan fixes. All three release links returned HTTP 200.
 - Release verification for **v1.2.0** (commit `a4c8c56`): the desktop workflow succeeded (Windows EXE, macOS DMG, publish) and the iPhone workflow succeeded on re-run (the first attempt was cancelled by the runner while still queued, with no steps run, and was re-run without code changes). Assets in `app-latest`: `Revora-Setup.exe` (122,234,442 bytes), `Revora.dmg` (224,246,232 bytes) and `Revora.ipa` (879,439 bytes, updated 22:04 UTC). The IPA was downloaded and unpacked: it contains `Web/index.html` with `?v=1.2.0`, `Web/assets/js/backup.js` and `Web/assets/js/guides.js` with the same SHA-256 as the workspace files (including the `revoraSave` share bridge and the restore rollback), and the app binary includes the native share sheet code (`UIActivityViewController`, `userContentController`). The EXE and DMG were not unpacked for this release; the desktop workflow run reported success.
 
-**Not checked:** the desktop apps and IPA were not installed or opened on real Windows, macOS or iOS devices (the builds are unsigned), so the new iPhone share sheet for backups has been compiled by the iPhone workflow but not opened on a real iPhone. No real iPhone, iPad, Mac, screen reader or physical microphone was tested. The Windows installer was built but not installed on a clean machine. System browser notifications were not tested because permission was denied in the test browser.
+**Not checked:** the desktop apps and IPA were not installed or opened on real Windows, macOS or iOS devices (the builds are unsigned), so the new iPhone share sheet for backups has been compiled by the iPhone workflow but not opened on a real iPhone. No real iPhone, iPad, Mac, screen reader or physical microphone was tested. The Windows installer was built but not installed on a clean machine. System browser notifications were not tested because permission was denied in the test browser. PC sync was not tried between two physical devices on a real Wi-Fi network: the second device in the browser checks was a separate browser profile on the same PC, the real-server Node checks used a fake browser storage, and `--lan` (binding all interfaces, pairing code, lockout) was checked once with direct requests on the LAN interface. The Windows Firewall prompt for Node.js was not exercised.
 
 ---
 
@@ -95,7 +111,7 @@ The master prompt also asked for the items below. They are **not implemented**. 
 
 ### Needs accounts, a server and a database
 - Student registration, login, secure sessions, email verification, password reset.
-- Cloud sync across devices, server-side backup and recovery, account deletion with a server, and account data export. (A manual **Backup & sync** page with JSON download/copy/restore now exists in v1.2.0.)
+- Cloud sync across devices, server-side backup and recovery, account deletion with a server, and account data export. (A manual **Backup & sync** page with JSON download/copy/restore exists in v1.2.0, and **PC sync** in v1.3.0 keeps a copy in a folder on the owner's own PC and syncs devices on the same Wi-Fi from it — without accounts, encryption or a cloud service.)
 - PostgreSQL/Supabase database, migrations, row-level security, audit logs.
 - Real user profiles, age assurance, parental consent and consent records.
 - School, teacher and parent accounts and secure linking.
@@ -120,13 +136,13 @@ The master prompt also asked for the items below. They are **not implemented**. 
 
 ### Why these were not built
 - Revora runs with no backend, no secrets and no recurring cost. Connecting paid services without the owner's approval would break rule 15 of the brief.
-- Building real accounts, payments and portals properly needs a service choice, an owner account with billing (for example Supabase, Stripe and an AI provider), legal review for under-18 users, and server-side testing that cannot be done honestly on a static site alone.
+- Building real accounts, payments and portals properly needs a service choice, an owner account with billing (for example Supabase, Stripe and an AI provider), legal review for under-18 users, and server-side testing that cannot be done honestly on a static site alone. The owner declined a Supabase account (21 December 2026) and chose PC sync to the owner's PC instead, so no cloud service has been signed up for.
 
 ---
 
 ## 4. Suggested next steps (in order)
 
-1. **Accounts and sync (recommended service, awaiting owner approval — nothing signed up yet):** **Supabase** (Auth + Postgres with row-level security) priced at **$0** for the Free plan (2 active projects, 500 MB database, 50,000 monthly active users, 1 GB storage, 5 GB egress; pauses after 7 days of low activity; no backups) or **from $25/month** for Pro (8 GB database, 100,000 monthly active users, 100 GB storage, 250 GB egress, daily backups kept 7 days, no pausing, spend cap on by default). Built-in auth email is limited to 2 emails per hour and team addresses, so real sign-ups need a custom sender: **Resend** Free ($0, 3,000 emails/month, 100/day) or Pro ($20/month for 50,000), plus a domain the owner controls for sending. Add email/password auth, a `profiles` table and a `user_data` table (one row per user per data key) with row-level security, then sync the existing module keys per user. Requires the owner's account, approval, a domain and UK GDPR/children's privacy review.
+1. **Student accounts and cloud sync (not started — declined by the owner):** PC sync (v1.3.0) met the owner's request to sync to this PC's storage. Real student accounts and cloud sync across the internet are not built. The earlier recommendation was **Supabase** (Auth + Postgres with row-level security), Free plan $0 (2 active projects, 500 MB database, 50,000 monthly active users, 1 GB storage, 5 GB egress; pauses after 7 days of low activity; no backups) or from $25/month for Pro, plus a custom email sender such as **Resend** ($0 for 3,000 emails/month) and a domain the owner controls. This needs the owner's account, approval, a domain and UK GDPR/children's privacy review, and the owner declined it on 21 December 2026. PC sync is the current sync option: it has no accounts, no passwords and no encryption, and works on one PC and the devices on its Wi-Fi.
 2. **AI tutor:** add a server function (Vercel Function or Supabase Edge Function) that calls an AI provider with the key stored server-side, with per-user usage limits and clear "AI practice, not an official grade" wording. Requires owner approval for API cost.
 3. **Subscriptions:** connect Stripe Checkout, webhooks and entitlement checks on the server; gate only the advertised paid features; never gate accessibility features.
 4. **Teacher/parent portals and admin:** build on the same database with role-based permissions.
@@ -140,8 +156,11 @@ The master prompt also asked for the items below. They are **not implemented**. 
 ```bash
 cd revora
 npm start                 # local web app at http://127.0.0.1:4173
+npm run sync              # PC sync server at http://127.0.0.1:4174 (add -- --lan for other devices)
 npm run check:all         # all logic checks
 ```
+
+PC sync data is stored in `revora/sync-data/revora-sync.json` on the PC. The folder is gitignored and is not part of the source zip. The file is not encrypted.
 
 Deploy the web app (Vercel project `revora`, already linked in `.vercel/`):
 

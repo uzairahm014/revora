@@ -268,7 +268,7 @@
       '<div class="page page-backup" id="bk-root">' +
         '<div class="page-head">' +
           '<div><span class="kicker">Backup &amp; sync</span><h1>Your data, in your hands.</h1>' +
-            "<p>Download everything Revora saves here, restore it on another device, and see what is stored. Student accounts and cloud sync are not connected yet.</p></div>" +
+            "<p>Download everything Revora saves here, restore it on another device, or sync with this PC below. Student accounts and cloud sync are not connected yet.</p></div>" +
           '<div class="head-stat"><span class="head-stat-ic">' + icon("download", 22) + '</span><div><strong>Local only</strong><small>' + summary.sections + " " + (summary.sections === 1 ? "section" : "sections") + " · " + formatBytes(summary.bytes) + "</small></div></div>" +
         "</div>" +
         '<div class="bk-grid">' +
@@ -295,15 +295,16 @@
             '<p class="bk-note">Restoring replaces all Revora data on this device with the data in the file. Keep the file from the device that has the newest progress.</p>' +
           "</section>" +
         "</div>" +
+        '<div id="bk-pcsync"></div>' +
         '<section class="bk-card bk-cloud" aria-label="Cloud sync status">' +
           '<div class="bk-cloud-copy">' +
             '<span class="kicker kicker-on-dark">Cloud sync</span><h2>Student accounts are not connected yet</h2>' +
-            "<p>Revora saves on this device only. Progress, flashcards and Teacher Hub data do not move between devices by themselves until student accounts and cloud sync are added.</p>" +
+            "<p>Student accounts and internet cloud sync are not connected. Revora saves on this device: use PC sync above or a backup file to move progress, flashcards and Teacher Hub data to your other devices.</p>" +
             '<ul class="bk-cloud-list"><li>Progress, XP and streaks</li><li>Flashcards and decks</li><li>Revision timetable</li><li>Study notes and tools</li><li>Teacher Hub plans, classes and markbook</li></ul>' +
           "</div>" +
           '<div class="bk-cloud-side">' +
             '<span class="pill">Local only</span>' +
-            "<p>Until cloud sync is ready, download a backup on one device and restore it on another.</p>" +
+            "<p>Use PC sync above to keep your data on this PC, or download a backup on one device and restore it on another.</p>" +
             '<button type="button" class="btn btn-outline btn-sm" data-action="bk-copy">' + icon("copy", 14) + " Copy backup text</button>" +
           "</div>" +
         "</section>" +

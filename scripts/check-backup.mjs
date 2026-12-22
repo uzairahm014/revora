@@ -224,7 +224,7 @@ ok("backup page renders root", html.includes('id="bk-root"') && html.includes("p
 ok("download section renders", html.includes("Download a backup") && html.includes('data-action="bk-download"') && html.includes('data-action="bk-copy"'));
 ok("restore section renders", html.includes("Restore on this device") && html.includes('data-action="bk-choose"') && html.includes('id="bk-file"'));
 ok("empty state shows for no data", html.includes("Nothing is saved on this device yet."));
-ok("cloud status is honest", html.includes("Student accounts are not connected yet") && html.includes("Local only") && html.includes("not move between devices by themselves"));
+ok("cloud status is honest", html.includes("Student accounts are not connected yet") && html.includes("Local only") && html.includes("Student accounts and internet cloud sync are not connected") && html.includes("use PC sync above or a backup file to move progress"));
 ok("no placeholder sync button", !html.includes("data-action=\"bk-sync\"") && !/Sign in|Connect cloud/i.test(html.replace("cloud sync are not connected yet", "")));
 
 resetStorage();

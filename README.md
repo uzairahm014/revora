@@ -1,12 +1,12 @@
 # Revora
 
-**Learn smarter. Remember longer. Achieve more.** A gamified revision platform for England-style Years 7–11 with 8,134 questions across 7 subjects, game modes, revision guides with a key-term glossary, flashcards with spaced repetition, a revision timetable, study tools, Advanced Learning challenges, accessibility and SEND support, notifications, backup files, and a Teacher Hub with classroom tools and printable teaching resources.
+**Learn smarter. Remember longer. Achieve more.** A gamified revision platform for England-style Years 7–11 with 8,134 questions across 7 subjects, game modes, revision guides with a key-term glossary, flashcards with spaced repetition, a revision timetable, study tools, Advanced Learning challenges, accessibility and SEND support, notifications, backup files, PC sync to a folder on your own PC, and a Teacher Hub with classroom tools and printable teaching resources.
 
 Live web app: **https://revora-learn.vercel.app**
 
 Revora is a self-contained static web app. It needs no build step, no dependencies and no account. Open it through the included local server (or directly from `index.html`) and start revising. It also ships as an installable web app (PWA), a Windows desktop app, a macOS app and an unsigned iPhone app built by GitHub Actions.
 
-> **Prototype notice:** question content follows England-style KS3 and GCSE topics but is not endorsed by any exam board and is not tied to a specific specification. Rewards are a preview catalogue: points and sample voucher codes work in the app, but real voucher codes and payouts are **not connected**. Accounts, cloud sync, AI tutoring, payments, teacher/parent/admin portals and community features are **not built** (the Teacher Hub is a local classroom toolbox with no accounts or class sync). Until cloud sync is added, **Backup & sync** moves data between devices with a file — see [COMPLETION_REPORT.md](COMPLETION_REPORT.md) for the full, honest list.
+> **Prototype notice:** question content follows England-style KS3 and GCSE topics but is not endorsed by any exam board and is not tied to a specific specification. Rewards are a preview catalogue: points and sample voucher codes work in the app, but real voucher codes and payouts are **not connected**. Accounts, cloud sync, AI tutoring, payments, teacher/parent/admin portals and community features are **not built** (the Teacher Hub is a local classroom toolbox with no accounts or class sync). **Backup & sync** moves data between devices with a file, and **PC sync** (new in v1.3) keeps your data in a folder on your own PC and syncs devices on the same Wi-Fi from it — there are no cloud accounts and no sign-up — see [COMPLETION_REPORT.md](COMPLETION_REPORT.md) for the full, honest list.
 
 ---
 
@@ -30,6 +30,23 @@ Options:
 - Check the scoring rules: `node scripts/check-scoring.mjs` (or `npm run check`).
 
 The server binds to `127.0.0.1` only and sends `Cache-Control: no-store`.
+
+### Sync with your PC — new in v1.3 (no account)
+
+```bash
+cd revora
+npm run sync              # this PC only: http://127.0.0.1:4174
+npm run sync -- --lan     # also other devices on the same Wi-Fi (pairing code shown in the window)
+```
+
+Keep the sync window open while Revora syncs. In Revora, open **Backup & sync → PC sync → Connect**.
+
+- **On this PC:** open Revora at http://127.0.0.1:4173 (`npm start`), open Backup & sync and press **Connect**. No pairing code is needed on the PC itself.
+- **Other devices on the same Wi-Fi:** start with `npm run sync -- --lan`, open the address shown in the sync window on that device (for example `http://192.168.1.20:4174`), type the 6-digit pairing code, then press **Connect**.
+- Data is kept in `sync-data/revora-sync.json` on this PC (created on the first sync). The file is not encrypted, is not included in backup files and is left out of the source zip.
+- Options: `--port <number>`, `--dir <folder>`, `--code <code>` (fixed pairing code), `--help`. The pairing code is new each time the server starts.
+- On Windows, the first `--lan` start may show a Windows Firewall prompt for Node.js. Allow it on private networks, or other devices cannot connect.
+- No account, no cloud service and nothing sent to the internet.
 
 ---
 
@@ -113,7 +130,7 @@ Pick a **year → subject → topic**, then choose how to play. Filter topics by
 - **Read aloud and speak answer:** when turned on in Accessibility, every question shows a **Read aloud** button, and practice typed answers show a **Speak your answer** button (browser speech recognition).
 - **Keyboard:** `A`–`D` or `1`–`4` to answer, `Enter` to submit or continue, `H` or `?` for a hint, `Esc` to leave (with confirmation), arrow keys in exams, `Ctrl/Cmd + K` for search.
 
-### Study hub — new in v1.1 and v1.2
+### Study hub — new in v1.1, v1.2 and v1.3
 
 Eight extra pages plug into the app through a small registry (`assets/js/plus-core.js`, documented in [PLUS_CONTRACT.md](PLUS_CONTRACT.md)). They appear in the sidebar, in the home **Study hub** tiles and in the mobile **More** sheet.
 
@@ -129,6 +146,15 @@ Eight extra pages plug into the app through a small registry (`assets/js/plus-co
 - **Restore:** pick a backup file, see a plain summary of what it holds, confirm, and Revora replaces all data on this device and reloads. If saving fails part-way (for example storage is full), Revora puts the old data back and reports the error.
 - Shows what is saved here, its size, and the last backup and restore times.
 - The cloud sync card states clearly that student accounts and sync are **not connected**. Backup files are not encrypted, so keep them private.
+
+**PC sync** (`#/backup` → PC sync card) — new in v1.3
+- Saves your Revora data in a folder on your own PC with a small sync server that comes with the project (`npm run sync`). No account, no cloud service and no sign-up.
+- **On this PC:** run `npm run sync`, open Revora, press **Connect** in the PC sync card. No pairing code is needed on the PC itself.
+- **Other devices on the same Wi-Fi:** run `npm run sync -- --lan`, open the address shown in the sync window on the device, type the 6-digit pairing code, then press **Connect**.
+- **Automatic:** changes made on a connected device are sent to the PC a few seconds after you make them. Data from another device loads when you open Revora or press **Sync now** — never in the middle of a quiz.
+- **First connection:** if both the device and the PC already have data, Revora asks which copy to keep, with a plain summary of each. After that, changes sync both ways; if two devices change the same section before they sync, the newest change wins.
+- **Several devices, one PC:** every device that connects to the same PC shares the same data. The PC must be switched on and the sync window open.
+- Stored in `sync-data/revora-sync.json` on the PC. Not encrypted; use it only on a home Wi-Fi you trust. Clearing browser data clears that device's copy, not the file on the PC.
 
 **Flashcards** (`#/flashcards`)
 - Build a deck from any topic (up to 40 cards) or create, edit and delete manual cards and decks.
@@ -231,7 +257,7 @@ revora/
 ├── COMPLETION_REPORT.md        What is built, what is not, and why
 ├── PLUS_CONTRACT.md            Developer notes for the plug-in module registry
 ├── assets/
-│   ├── css/                    styles.css + one stylesheet per module (access, plus, notify, flashcards, plan, toolkit, advanced, teach, guides, backup, extras)
+│   ├── css/                    styles.css + one stylesheet per module (access, plus, notify, flashcards, plan, toolkit, advanced, teach, guides, backup, pcsync, extras)
 │   ├── fonts/                  Bricolage Grotesque, DM Sans, Atkinson Hyperlegible (+ OFL licence)
 │   ├── icons/                  App icons (180–1024 px, maskable, icon.ico)
 │   └── js/
@@ -254,6 +280,7 @@ revora/
 │       ├── teach.js            Teacher Hub: worksheets, lesson planner, class tools, timer, rubrics, markbook, explorer, printables
 │       ├── guides.js           Revision guides: key facts, quick checks, printable sheets, key-term glossary
 │       ├── backup.js           Backup & sync: download, copy and restore all Revora data
+│       ├── pcsync.js           PC sync: card on the Backup page, change tracker, push and pull sync
 │       └── app.js              Hooks, boot, hash router, delegated actions, keyboard shortcuts
 ├── desktop/                    Electron wrapper + electron-builder config (EXE, DMG)
 ├── ios/                        SwiftUI + WKWebView wrapper (XcodeGen, IPA)
@@ -269,6 +296,8 @@ revora/
     ├── check-teach.mjs         Teacher Hub logic check (worksheets from the real bank, planner, markbook, timer, rubrics, printables)
     ├── check-guides.mjs        Revision guides logic check (facts, glossary, quick check, sheets, render, actions)
     ├── check-backup.mjs        Backup & sync logic check (keys, format, parse, restore, summary, render, actions)
+    ├── check-pcsync.mjs        PC sync logic check (server, merge, tombstones, client, rollback, card, client-server flows)
+    ├── sync-server.mjs         PC sync server: keeps Revora data in sync-data/revora-sync.json (npm run sync)
     ├── make-icons.py           App icon generator (Python standard library only)
     └── make-zip.py             Builds the release source zip (excludes build output and local folders)
 ```
@@ -277,11 +306,12 @@ revora/
 
 ## Data and privacy
 
-- Everything is stored in this browser's or app's `localStorage`. There is no backend, no account, no analytics and no network requests at runtime.
-- Storage keys: `revora_state_v1` (progress, points, settings), `revora_prefs_v1` (accessibility and appearance), `revora_notify_v1` (notifications and reminder settings), `revora_flashcards_v1`, `revora_plan_v1`, `revora_tools_v1`, `revora_advanced_v1`, `revora_teach_v1` (teacher plans, class list, rubrics, markbook, saved sheets), `revora_guides_v1` (last guide selection), `revora_backup_v1` (last backup and restore times).
+- Everything is stored in this browser's or app's `localStorage`. There is no backend, no account and no analytics. Revora makes no network requests unless you connect **PC sync**, and then it talks only to the PC sync address you enter (your own PC or local network).
+- Storage keys: `revora_state_v1` (progress, points, settings), `revora_prefs_v1` (accessibility and appearance), `revora_notify_v1` (notifications and reminder settings), `revora_flashcards_v1`, `revora_plan_v1`, `revora_tools_v1`, `revora_advanced_v1`, `revora_teach_v1` (teacher plans, class list, rubrics, markbook, saved sheets), `revora_guides_v1` (last guide selection), `revora_backup_v1` (last backup and restore times). PC sync also keeps `revora_pcsync_meta` (connection settings and sync state); it is not included in backup files and is not synced.
+- **PC sync** (`npm run sync`) keeps a copy of your `revora_*_v1` data in `sync-data/revora-sync.json` on your PC, so the devices that connect to that PC share it. The connection is plain HTTP on your own PC or local Wi-Fi (not encrypted), and the sync file is not encrypted. The pairing code stops other devices on your Wi-Fi from connecting; it is not encryption. The sync server only answers Revora's own pages (the app on this PC, the page it serves itself and the hosted site); other websites get 403. Nothing is sent to the internet.
 - **Backup files** (`#/backup`) contain every `revora_*_v1` key as JSON. The file is not encrypted and can hold notes and Teacher Hub class lists and marks, so keep it private. Restoring replaces all Revora data on that device.
 - **Reset all progress** in Settings clears progress and the Study hub data (with a confirmation step) and reopens onboarding. Accessibility preferences and reminder settings are kept.
-- The service worker caches app files for offline use. Nothing is uploaded.
+- The service worker caches app files for offline use. Nothing is uploaded to the internet.
 - The name field is optional and stays on the device.
 
 ---
@@ -318,9 +348,10 @@ node scripts/check-advanced.mjs
 node scripts/check-teach.mjs
 node scripts/check-guides.mjs
 node scripts/check-backup.mjs
+node scripts/check-pcsync.mjs
 ```
 
-Current result: all checks pass — **8,134 questions, 176 topics, 7 subjects**; scoring, accessibility (68 checks), flashcards (75), timetable (162), toolkit (184), Advanced Learning (156), Teacher Hub (226), Revision Guides (101), Backup & sync (92) logic checks all green.
+Current result: all checks pass — **8,134 questions, 176 topics, 7 subjects**; scoring, accessibility (68 checks), flashcards (75), timetable (162), toolkit (184), Advanced Learning (156), Teacher Hub (226), Revision Guides (101), Backup & sync (92), PC sync (243) logic checks all green.
 
 The scoring check verifies: a blank exam adds nothing and earns no session, streak, badge or history credit; a partial exam pays only for correct answers and gets no completion or flawless bonus; a full exam gets the paper bonus and a flawless paper gets the flawless bonus; a Boss loss never pays the win or XP bonus; a Boss timeout counts as an answered miss; a Boss win pays the win bonus and +30 XP; Sprint bonuses need all 10 answers; Blitz pays only per correct answer; Smart Practice never sets a last topic.
 
@@ -330,20 +361,23 @@ Teacher Hub browser checks: worksheet maker (type, style, year, subject, topic, 
 
 Revision Guides and Backup browser checks: 176 topic guides with facts and quick checks; year, subject and topic pickers; shuffle changes the set and hides answers; show/hide answers; mastery card; Sprint, Boss, Exam and Smart Practice buttons pass the right session options; print preview sheet with facts, questions and answer key, and the print dialog is called; glossary search keeps focus, counts are accurate, subject filter and empty state work, open guide jumps to the right topic; backup page lists saved sections, download makes the file and records the time, invalid file is rejected with a message and no confirm dialog, valid file opens a confirm with a plain summary, confirming restores the data, shows the last restore time and reloads; at 390 px there is no horizontal overflow on either new page or on the print sheet; zero console errors; home Study hub tiles (8), mobile More sheet opens, navigates to both new pages and closes; leaving the Guides page hides answers again, copy backup text works (or reports honestly if both copy methods are refused), and checks pass in Node (101 + 92).
 
+PC sync browser checks (headless Chrome against the real sync server, 1280 px and 390 px wide): the Backup page shows the PC sync card above the cloud card and loads its CSS and JS; Connect from the app on the PC (no code) saves the device's data to the sync file; Sync now pulls newer data from the PC and reloads; automatic sync sends a change to the PC a few seconds after it is made; a second device saves to the same file and the card shows two devices; a fresh device that opens the PC sync address has that address prefilled, loads the PC's data on Connect and shows Connected; both copies open the choice card when both have data; the connected card shows the right counts; a reload keeps the connection and the synced progress; Disconnect stops syncing but keeps the data on the device; zero console errors; no horizontal overflow at 390 px on the connect, connected and choice cards. Node checks also cover the pairing code, rate limit, 413 and 6 MB limits, blocked file paths, corrupt-file recovery, tombstones, rollback on a failed apply, and a failed address change that keeps the working connection.
+
 Desktop build checks: Electron smoke test loads the bundled app headless (`SMOKE_OK title="Revora — Revision that rewards you" questions=8134 topics=176 subjects=7`), and a Windows NSIS installer was built locally (122 MB, unsigned). The macOS DMG and iPhone IPA are built only on GitHub Actions macOS runners; see the release page for their status.
 
-Not tested: real iPhone/iPad or Android devices, real macOS installs, screen readers, physical microphone input, and the live Windows installer install flow on a clean machine.
+Not tested: real iPhone/iPad or Android devices, real macOS installs, screen readers, physical microphone input, and the live Windows installer install flow on a clean machine. PC sync was not tried between two physical devices on a real Wi-Fi network: the second device was a separate browser profile on the same PC, and `--lan` (binding all interfaces, pairing code, lockout) was checked with direct requests on the LAN interface. The Windows Firewall prompt for Node.js was not exercised.
 
 ---
 
 ## Known limitations
 
 - **Preview rewards only.** No real payouts, no fulfilment partner, sample codes only.
-- **Local-only state.** Progress does not sync between devices or browsers by itself; clearing browser data clears progress. There are no accounts or cloud sync yet. Use **Backup & sync** (`#/backup`) to download a backup file and restore it on another device. A backup is a manual copy, not live sync: changes made after the backup are not included.
+- **Local-first state, no accounts.** Progress is stored in this browser. There are no accounts and no cloud sync, so clearing browser data clears that device's progress, and a device that never connects to your PC does not sync. Use **Backup & sync** (`#/backup`) for a backup file, or **PC sync** (`npm run sync`) to share data between devices that can reach your PC. A backup file is a manual copy, not live sync: changes made after the backup are not included.
 - **No AI tutor, no payments, no portals.** The AI tutor, subscriptions and checkout, teacher/school portal (accounts, classes, invitations, homework and submissions), parent portal, admin dashboard, analytics, community features and moderation are not built. They need a secure backend and third-party services (see `COMPLETION_REPORT.md`).
 - **Teacher Hub is local to one device.** Plans, class lists, rubrics, marks and saved sheets are stored in this browser only. It does not sync across devices by itself (a backup file includes Teacher Hub data) and it is not a school management system. Do not enter student surnames, contact details or other personal data.
 - **Revision guides are study aids, not full textbooks.** Key facts come from the topic fact pairs in the question bank and the quick check comes from the topic's practice questions. Topics without written facts show a note instead of a fact list. The glossary has 2,632 unique key terms after removing exact repeats.
 - **Backup files are not encrypted.** Anyone with the file can read the data in it. Backup & sync is not cloud sync and does not merge two devices: restoring replaces everything on the device.
+- **PC sync is local and unencrypted.** It keeps data in a plain JSON file on your PC (`sync-data/revora-sync.json`) and sends it over plain HTTP on your PC or local Wi-Fi. There are no accounts, no passwords and no encryption: use it only on a PC and home Wi-Fi you trust. The PC must be switched on with the sync window open, and other devices must be on the same Wi-Fi with `--lan`. If two devices change the same section before they sync, the newest change wins and the other change is lost. The sync server accepts connections from this PC only unless you start it with `--lan`, and then other devices need the pairing code shown in the window (a new code each start).
 - **No database or server API.** Everything is client-side. Points, XP and redemptions can be edited by anyone with developer tools. This is fine for a prototype, not for real rewards.
 - **Reminders run while the app is open.** The notification engine checks reminders while Revora is open in a tab or installed app. Background push notifications on phones need a server with push credentials. Reminder delivery depends on the device clock and on the app being open at or after the reminder time.
 - **Browser notifications need permission.** If the browser blocks notifications, in-app notifications still work. iOS Safari supports web push only for Home Screen apps on iOS 16.4+.

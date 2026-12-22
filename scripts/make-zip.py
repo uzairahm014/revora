@@ -9,7 +9,7 @@ import sys
 import zipfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-EXCLUDE_DIRS = {".git", ".vercel", "node_modules", "dist", "build", "out", "app", "Web", "runtime", "Revora.xcodeproj", "__pycache__"}
+EXCLUDE_DIRS = {".git", ".vercel", "node_modules", "dist", "build", "out", "app", "Web", "runtime", "Revora.xcodeproj", "__pycache__", "sync-data"}
 EXCLUDE_FILES = {".DS_Store"}
 
 
